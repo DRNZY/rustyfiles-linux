@@ -1104,7 +1104,10 @@ impl Render for MediaView {
                 let owner = crate::look::window::hwnd_of(window);
                 self.mf_owner = owner;
                 let path = self.path.clone();
+                #[cfg(windows)]
                 let r = windows::Win32::Foundation::RECT { left: rect[0], top: rect[1], right: rect[2], bottom: rect[3] };
+                #[cfg(not(windows))]
+                let r = rf_win::preview_host::Rect { left: rect[0], top: rect[1], right: rect[2], bottom: rect[3] };
                 if first {
                     rf_win::preview_host::begin_show(owner);
                 }

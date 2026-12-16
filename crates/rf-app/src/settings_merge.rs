@@ -240,26 +240,48 @@ pub fn save_tracked(cell: &BaselineCell, path: &Path, mine: Table, default_base:
 /// A mutex shared by every process of the user's session that saves this file, so that two saves do not read-modify-write at the
 /// same moment. Waits at most three seconds; if it cannot be had the save goes on without it (the window for a lost change is the few
 /// milliseconds between a read and a rename, against a settings file that would never be saved at all).
+#[cfg(windows)]
 struct FileLock(windows::Win32::Foundation::HANDLE);
+
+#[cfg(not(windows))]
+struct FileLock(Option<std::fs::File>, Option<std::path::PathBuf>);
 
 impl FileLock {
     fn acquire(path: &Path) -> Option<FileLock> {
-        use windows::Win32::Foundation::{CloseHandle, WAIT_ABANDONED, WAIT_OBJECT_0};
-        use windows::Win32::System::Threading::{CreateMutexW, WaitForSingleObject};
-        use windows::core::PCWSTR;
-        let key = path.to_string_lossy().to_lowercase();
-        let mut h: u32 = 0x811c_9dc5;
-        for b in key.bytes() {
-            h = (h ^ u32::from(b)).wrapping_mul(0x0100_0193);
+        #[cfg(windows)]
+        {
+            use windows::Win32::Foundation::{CloseHandle, WAIT_ABANDONED, WAIT_OBJECT_0};
+            use windows::Win32::System::Threading::{CreateMutexW, WaitForSingleObject};
+            use windows::core::PCWSTR;
+            let key = path.to_string_lossy().to_lowercase();
+            let mut h: u32 = 0x811c_9dc5;
+            for b in key.bytes() {
+                h = (h ^ u32::from(b)).wrapping_mul(0x0100_0193);
+            }
+            let name = rf_win::wide::wide(format!("Local\\rustyfiles-settings-{h:08x}"));
+            let handle = unsafe { CreateMutexW(None, false, PCWSTR(name.as_ptr())) }.ok()?;
+            let got = unsafe { WaitForSingleObject(handle, 3_000) };
+            if got == WAIT_OBJECT_0 || got == WAIT_ABANDONED {
+                Some(FileLock(handle))
+            } else {
+                log::warn!("settings: the save lock could not be had in 3 s; saving without it");
+                let _ = unsafe { CloseHandle(handle) };
+                None
+            }
         }
-        let name = rf_win::wide::wide(format!("Local\\rustyfiles-settings-{h:08x}"));
-        let handle = unsafe { CreateMutexW(None, false, PCWSTR(name.as_ptr())) }.ok()?;
-        let got = unsafe { WaitForSingleObject(handle, 3_000) };
-        if got == WAIT_OBJECT_0 || got == WAIT_ABANDONED {
-            Some(FileLock(handle))
-        } else {
+        #[cfg(not(windows))]
+        {
+            // (Linux: the lock file itself, exclusively created and held open;
+            // losing the race after 3 s saves without it, as on Windows)
+            let lock_path = path.with_extension("lock");
+            for _ in 0..60 {
+                match std::fs::OpenOptions::new().write(true).create_new(true).open(&lock_path) {
+                    Ok(f) => return Some(FileLock(Some(f), Some(lock_path))),
+                    Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => std::thread::sleep(std::time::Duration::from_millis(50)),
+                    Err(_) => return None,
+                }
+            }
             log::warn!("settings: the save lock could not be had in 3 s; saving without it");
-            let _ = unsafe { CloseHandle(handle) };
             None
         }
     }
@@ -267,11 +289,19 @@ impl FileLock {
 
 impl Drop for FileLock {
     fn drop(&mut self) {
-        use windows::Win32::Foundation::CloseHandle;
-        use windows::Win32::System::Threading::ReleaseMutex;
-        unsafe {
-            let _ = ReleaseMutex(self.0);
-            let _ = CloseHandle(self.0);
+        #[cfg(windows)]
+        {
+            let handle = self.0;
+            use windows::Win32::Foundation::CloseHandle;
+            use windows::Win32::System::Threading::ReleaseMutex;
+            unsafe {
+                let _ = ReleaseMutex(handle);
+                let _ = CloseHandle(handle);
+            }
+        }
+        #[cfg(not(windows))]
+        if let Some(path) = &self.1 {
+            let _ = std::fs::remove_file(path);
         }
     }
 }

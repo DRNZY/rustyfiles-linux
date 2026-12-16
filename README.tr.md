@@ -30,17 +30,17 @@
 </table>
 
 <p align="center">
-  <a href="https://github.com/gelenmedya/rustyfiles/releases/latest"><img alt="Son sürüm" src="https://img.shields.io/github/v/release/gelenmedya/rustyfiles?label=download&labelColor=232326&color=ff6a1a"></a>
-  <a href="https://github.com/gelenmedya/rustyfiles/releases"><img alt="İndirmeler" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fgelenmedya%2Frustyfiles%2Fbadges%2Fdownloads.json"></a>
+  <a href="https://github.com/DRNZY/rustyfiles-linux/releases/latest"><img alt="Son sürüm" src="https://img.shields.io/github/v/release/DRNZY/rustyfiles-linux?label=download&labelColor=232326&color=ff6a1a"></a>
+  <a href="https://github.com/DRNZY/rustyfiles-linux/releases"><img alt="İndirmeler" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fgelenmedya%2Frustyfiles%2Fbadges%2Fdownloads.json"></a>
   <img alt="Windows 11, x64 ve ARM64" src="https://img.shields.io/badge/Windows_11-x64_%7C_ARM64-3d3d44?labelColor=232326">
   <img alt="Apple silicon ve Intel üzerinde macOS 26, beta" src="https://img.shields.io/badge/macOS_26-Apple_silicon_and_Intel_(beta)-3d3d44?labelColor=232326">
-  <a href="https://github.com/gelenmedya/rustyfiles/releases/latest"><img alt="Her sürüm VirusTotal'da taranır: raporlar sürüm notlarının sonunda bağlantılıdır" src="https://img.shields.io/badge/VirusTotal-every_release_scanned-3d3d44?labelColor=232326"></a>
+  <a href="https://github.com/DRNZY/rustyfiles-linux/releases/latest"><img alt="Her sürüm VirusTotal'da taranır: raporlar sürüm notlarının sonunda bağlantılıdır" src="https://img.shields.io/badge/VirusTotal-every_release_scanned-3d3d44?labelColor=232326"></a>
   <a href="LICENSE"><img alt="MIT lisansı" src="https://img.shields.io/badge/license-MIT-3d3d44?labelColor=232326"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/gelenmedya/rustyfiles/releases/latest/download/rustyfiles-win-Setup.exe"><img alt="Windows için indir" src="https://img.shields.io/badge/Download_for_Windows-FF6A1A?style=for-the-badge&logo=windows11&logoColor=white"></a>
-  <a href="https://github.com/gelenmedya/rustyfiles/releases/latest/download/rustyfiles-mac.dmg"><img alt="macOS için indir (beta)" src="https://img.shields.io/badge/Download_for_macOS_(beta)-232326?style=for-the-badge&logo=apple&logoColor=white"></a>
+  <a href="https://github.com/DRNZY/rustyfiles-linux/releases/latest/download/rustyfiles-win-Setup.exe"><img alt="Windows için indir" src="https://img.shields.io/badge/Download_for_Windows-FF6A1A?style=for-the-badge&logo=windows11&logoColor=white"></a>
+  <a href="https://github.com/DRNZY/rustyfiles-linux/releases/latest/download/rustyfiles-mac.dmg"><img alt="macOS için indir (beta)" src="https://img.shields.io/badge/Download_for_macOS_(beta)-232326?style=for-the-badge&logo=apple&logoColor=white"></a>
   <a href="https://sourceforge.net/projects/rustyfiles/"><img alt="Download from SourceForge" src="https://img.shields.io/badge/SourceForge-232326?style=for-the-badge&logo=sourceforge&logoColor=white"></a>
   <br>
   <a href="https://rustyfiles.com"><img alt="Web sitesi" src="https://img.shields.io/badge/rustyfiles.com-232326?style=flat-square&logo=googlechrome&logoColor=white"></a>
@@ -56,10 +56,10 @@
 > "Trojan:Win32/Wacatac.B!ml"). Bu bir yanlış pozitif.** Makine öğrenmesine dayanan bu tahmin, kurulum programının (Velopack)
 > uygulamanın yanına koyduğu küçük başlatıcıyla ilgili. 1.1.6'dan beri bu başlatıcı bizim kendimizinki: bu depodan derleniyor (`crates/rf-launcher`) ve kurulum programında, taşınabilir zip'te
 > ve güncellenen her kopyada var. Her sürümü imzalamak için SignPath Foundation'dan kod imzalama sertifikası beklemeye devam ediyoruz.
-> Dosyalar Microsoft'a bildirildi. Ayrıntılar ve gelişmeler [#1200](https://github.com/gelenmedya/rustyfiles/issues/1200) numaralı başlıkta.
+> Dosyalar Microsoft'a bildirildi. Ayrıntılar ve gelişmeler [#1200](https://github.com/DRNZY/rustyfiles-linux/issues/1200) numaralı başlıkta.
 
 > [!IMPORTANT]
-> **rustyfiles'ı yalnızca bu deponun [Releases](https://github.com/gelenmedya/rustyfiles/releases) sayfasından, [rustyfiles.com](https://rustyfiles.com) adresinden (oradan buraya bağlanır), [Scoop bucket](https://github.com/gelenmedya/scoop-rustyfiles) ya da [SourceForge yansısı](https://sourceforge.net/projects/rustyfiles/) üzerinden edinin.**
+> **rustyfiles'ı yalnızca bu deponun [Releases](https://github.com/DRNZY/rustyfiles-linux/releases) sayfasından, [rustyfiles.com](https://rustyfiles.com) adresinden (oradan buraya bağlanır), [Scoop bucket](https://github.com/gelenmedya/scoop-rustyfiles) ya da [SourceForge yansısı](https://sourceforge.net/projects/rustyfiles/) üzerinden edinin.**
 > Kurulu kopyalar kendilerini Releases'ten günceller. rustyfiles.org gibi siteler ve bu deponun başka hesaplardaki kopyaları bana ait değildir; rustyfiles.org'un sunduğu indirme de bizim dosyamız değildi. rustyfiles'tan hiç kimse sizden kurmak ya da düzeltmek için PowerShell'e ya da Çalıştır kutusuna bir komut yapıştırmanızı istemez: bunu isteyen bir yorum ya da mesaj kötü amaçlı yazılımdır. GitHub her sürüm dosyasının SHA-256 değerini yanında gösterir ve her sürümün notları VirusTotal taramalarıyla biter.
 
 <p align="center">
@@ -380,15 +380,15 @@ gibi kendini günceller.
 
 ## Kurulum
 
-> **rustyfiles'ı yalnızca bu deponun Releases sayfasından, [rustyfiles.com](https://rustyfiles.com) adresinden, winget, Scoop ya da [SourceForge](https://sourceforge.net/projects/rustyfiles/) ile indirin.** rustyfiles.org ve benzeri siteler bizim değil: rustyfiles.org gizli bir kripto para madencisi içeren bir kopya dağıtıyor ([#1204](https://github.com/gelenmedya/rustyfiles/issues/1204)).
+> **rustyfiles'ı yalnızca bu deponun Releases sayfasından, [rustyfiles.com](https://rustyfiles.com) adresinden, winget, Scoop ya da [SourceForge](https://sourceforge.net/projects/rustyfiles/) ile indirin.** rustyfiles.org ve benzeri siteler bizim değil: rustyfiles.org gizli bir kripto para madencisi içeren bir kopya dağıtıyor ([#1204](https://github.com/DRNZY/rustyfiles-linux/issues/1204)).
 
-**Windows.** [rustyfiles-win-Setup.exe dosyasını indirin](https://github.com/gelenmedya/rustyfiles/releases/latest/download/rustyfiles-win-Setup.exe)
+**Windows.** [rustyfiles-win-Setup.exe dosyasını indirin](https://github.com/DRNZY/rustyfiles-linux/releases/latest/download/rustyfiles-win-Setup.exe)
 (yaklaşık 50 MB) ve açın. Windows, PC'nizi koruduğunu bildiren bir uyarı verirse **Ek bilgi**'ye, sonra **Yine de çalıştır**'a
 tıklayın: kurulum programı henüz kod imzalı değil ve her sürüm [VirusTotal](https://www.virustotal.com) üzerinde taranır
 (raporlar sürüm notlarının sonunda bağlantılıdır). rustyfiles kendiliğinden açılır ve Başlat menünüzde bulunur. Yönetici
 parolası gerekmez; güncellemeler arka planda sessizce kurulur.
 
-**macOS (beta).** [rustyfiles-mac.dmg dosyasını indirin](https://github.com/gelenmedya/rustyfiles/releases/latest/download/rustyfiles-mac.dmg),
+**macOS (beta).** [rustyfiles-mac.dmg dosyasını indirin](https://github.com/DRNZY/rustyfiles-linux/releases/latest/download/rustyfiles-mac.dmg),
 açın ve rustyfiles'ı Applications'a sürükleyin. Apple tarafından imzalanmış ve notarize edilmiştir; bu yüzden diğer Mac
 uygulamaları gibi açılır.
 
@@ -403,7 +403,7 @@ scoop install rustyfiles/rustyfiles
 ```
 
 **Taşınabilir veya ARM64:** taşınabilir bir zip ve bir ARM64 kurulum programı (`rustyfiles-win-arm64-Setup.exe`)
-[Releases](https://github.com/gelenmedya/rustyfiles/releases) sayfasındadır. Windows 11 gereklidir (Windows 10 denenmedi).
+[Releases](https://github.com/DRNZY/rustyfiles-linux/releases) sayfasındadır. Windows 11 gereklidir (Windows 10 denenmedi).
 Linux portu main'de sürüyor; henüz bir Linux indirmesi yok.
 
 **rustyfiles'ta klasörler ve <kbd>Win</kbd>+<kbd>E</kbd>:** Settings › Advanced › Set as default file manager seçeneğini
@@ -429,7 +429,7 @@ Gereken şeyler: [Rust](https://rustup.rs) 1.95 veya daha yeni bir sürüm ve "D
 Visual Studio Build Tools (bir bağımlılık, zstd, C kodu derler).
 
 ```powershell
-git clone https://github.com/gelenmedya/rustyfiles
+git clone https://github.com/DRNZY/rustyfiles-linux
 cd rustyfiles
 .\scripts\install.ps1            # builds, then installs for your user
 .\scripts\install.ps1 -Default   # also makes it the default file manager
@@ -555,7 +555,7 @@ rustyfiles'a yüzden fazla kişi kod gönderdi. Şimdiye kadar en çok katkıda 
 
 Güvenlik açıklarını bulup gizlice bildirenler, böylece başkası fark etmeden düzeltilebildi: [Ruchir317](https://github.com/Ruchir317), [ericplane](https://github.com/ericplane), [nqt-mnm](https://github.com/nqt-mnm), [Liam-G](https://github.com/Liam-G), [AlvistCruise](https://github.com/AlvistCruise), [pmrochen](https://github.com/pmrochen).
 
-Issue açan, beta deneyen ya da Discord'da birine cevap veren herkes de bunun bir parçası. Tam liste [GitHub'da](https://github.com/gelenmedya/rustyfiles/graphs/contributors).
+Issue açan, beta deneyen ya da Discord'da birine cevap veren herkes de bunun bir parçası. Tam liste [GitHub'da](https://github.com/DRNZY/rustyfiles-linux/graphs/contributors).
 
 ## Destekçiler
 

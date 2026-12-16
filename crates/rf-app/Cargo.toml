@@ -62,6 +62,15 @@ gpui_platform_windows = "=0.3.0"
 windows-registry = "0.6"
 windows.workspace = true
 
+# Linux (issue 2): rf-linux mirrors the rf_win API surface (real platform code
+# plus no-op stubs for Windows-only parts), and lib.rs aliases it as rf_win, so
+# the interface keeps one platform name on both operating systems.
+[target.'cfg(target_os = "linux")'.dependencies]
+rf-linux = { path = "../rf-linux" }
+# The Windows GPUI platform layer has no Linux backend yet (issue 2); the shim
+# carries the two surfaces the app uses (drag hints, renderer mode) as no-ops.
+gpui-platform-windows-shim = { path = "../gpui-platform-windows-shim" }
+
 [dev-dependencies]
 png = "0.18"
 flate2.workspace = true

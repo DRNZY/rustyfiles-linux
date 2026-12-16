@@ -8,24 +8,67 @@ use gpui_kit::{App, Window};
 use crate::i18n::tx;
 
 pub(crate) fn split_arguments(text: &str) -> anyhow::Result<Vec<OsString>> {
-    use std::os::windows::ffi::{OsStrExt, OsStringExt};
-    use windows::Win32::Foundation::{HLOCAL, LocalFree};
-    use windows::Win32::UI::Shell::CommandLineToArgvW;
-    use windows::core::PCWSTR;
-
-    // Windows parses argv[0] differently, so supply a dummy executable name.
     anyhow::ensure!(!text.contains('\0'), "Invalid command arguments");
-    let line = format!("program {text}");
-    let wide: Vec<u16> = OsStr::new(&line).encode_wide().chain([0]).collect();
-    let mut count = 0;
-    unsafe {
-        let argv = CommandLineToArgvW(PCWSTR(wide.as_ptr()), &mut count);
-        if argv.is_null() {
-            return Err(std::io::Error::last_os_error().into());
+    // (Windows parses argv[0] differently, so supply a dummy executable name
+    // and let CommandLineToArgvW do the splitting; on Linux a plain
+    // quote-aware split is the same job.)
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::{OsStrExt as _, OsStringExt as _};
+        use windows::Win32::Foundation::{HLOCAL, LocalFree};
+        use windows::Win32::UI::Shell::CommandLineToArgvW;
+        use windows::core::PCWSTR;
+        let line = format!("program {text}");
+        let wide: Vec<u16> = OsStr::new(&line).encode_wide().chain([0]).collect();
+        let mut count = 0;
+        unsafe {
+            let argv = CommandLineToArgvW(PCWSTR(wide.as_ptr()), &mut count);
+            if argv.is_null() {
+                return Err(std::io::Error::last_os_error().into());
+            }
+            let args = std::slice::from_raw_parts(argv, count as usize).iter().skip(1)
+                .map(|p| OsString::from_wide(p.as_wide())).collect();
+            let _ = LocalFree(Some(HLOCAL(argv.cast())));
+            return Ok(args);
         }
-        let args = std::slice::from_raw_parts(argv, count as usize).iter().skip(1)
-            .map(|p| OsString::from_wide(p.as_wide())).collect();
-        let _ = LocalFree(Some(HLOCAL(argv.cast())));
+    }
+    #[cfg(not(windows))]
+    {
+        let mut args: Vec<OsString> = Vec::new();
+        let mut cur = String::new();
+        let mut quote: Option<char> = None;
+        let mut escaped = false;
+        let mut started = false;
+        for ch in text.chars() {
+            if escaped {
+                cur.push(ch);
+                escaped = false;
+                started = true;
+            } else if ch == '\\' && quote != Some('\'') {
+                escaped = true;
+            } else if let Some(q) = quote {
+                if ch == q {
+                    quote = None;
+                } else {
+                    cur.push(ch);
+                }
+                started = true;
+            } else if ch == '"' || ch == '\'' {
+                quote = Some(ch);
+                started = true;
+            } else if ch.is_whitespace() {
+                if started {
+                    args.push(OsString::from(std::mem::take(&mut cur)));
+                    started = false;
+                }
+            } else {
+                cur.push(ch);
+                started = true;
+            }
+        }
+        if started {
+            args.push(OsString::from(cur));
+        }
         Ok(args)
     }
 }
@@ -78,6 +121,7 @@ pub(crate) fn takes_drops(path: &Path) -> bool {
 /// Starts an executable or a batch script, or returns the directory a shortcut points to.
 /// Run off the UI thread. Paths are passed as individual arguments.
 pub(crate) fn launch(program: PathBuf, arguments: Vec<Arg>, folder: Option<PathBuf>) -> anyhow::Result<Option<PathBuf>> {
+    #[cfg(windows)]
     use std::os::windows::process::CommandExt as _;
     let uses_paths = arguments.iter().any(|a| matches!(a, Arg::Path(_)));
     let (exe, existing, working_dir) = if program.extension().is_some_and(|e| e.eq_ignore_ascii_case("lnk")) {
@@ -117,7 +161,11 @@ pub(crate) fn launch(program: PathBuf, arguments: Vec<Arg>, folder: Option<PathB
     for a in arguments {
         match a {
             Arg::Path(p) if to_cmd => {
+                // (raw_arg is a .bat/.cmd spelling tool; Unix passing needs none)
+                #[cfg(windows)]
                 command.raw_arg(quoted_for_cmd(&p));
+                #[cfg(not(windows))]
+                command.arg(&p);
             }
             Arg::Text(t) | Arg::Path(t) => {
                 command.arg(t);

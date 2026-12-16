@@ -40,12 +40,28 @@ pub fn mark(text: &str) {
 
 /// (idle, kernel + user) CPU time of the whole machine, in 100 ns units.
 fn cpu_times() -> Option<(u64, u64)> {
-    use windows::Win32::Foundation::FILETIME;
-    use windows::Win32::System::Threading::GetSystemTimes;
-    let (mut idle, mut kernel, mut user) = (FILETIME::default(), FILETIME::default(), FILETIME::default());
-    unsafe { GetSystemTimes(Some(&mut idle), Some(&mut kernel), Some(&mut user)).ok()? };
-    let n = |f: FILETIME| (u64::from(f.dwHighDateTime) << 32) | u64::from(f.dwLowDateTime);
-    Some((n(idle), n(kernel) + n(user)))
+    // (Windows only: GetSystemTimes. Linux reads /proc/stat's aggregate line:
+    // idle is the 4th field, kernel+user the 2nd+3rd+6th, in clock ticks
+    // (100 Hz here, so ticks*10000 are the same 100 ns units).)
+    #[cfg(windows)]
+    {
+        use windows::Win32::Foundation::FILETIME;
+        use windows::Win32::System::Threading::GetSystemTimes;
+        let (mut idle, mut kernel, mut user) = (FILETIME::default(), FILETIME::default(), FILETIME::default());
+        unsafe { GetSystemTimes(Some(&mut idle), Some(&mut kernel), Some(&mut user)).ok()? };
+        let n = |f: FILETIME| (u64::from(f.dwHighDateTime) << 32) | u64::from(f.dwLowDateTime);
+        return Some((n(idle), n(kernel) + n(user)));
+    }
+    #[cfg(not(windows))]
+    {
+        let stat = std::fs::read_to_string("/proc/stat").ok()?;
+        let line = stat.lines().next()?;
+        let f: Vec<u64> = line.split_whitespace().skip(1).filter_map(|v| v.parse().ok()).collect();
+        if f.len() < 6 {
+            return None;
+        }
+        Some((f[3] * 10_000, (f[1] + f[2] + f[5]) * 10_000))
+    }
 }
 
 /// How busy the whole machine was between two readings of `cpu_times`, in percent.
@@ -62,9 +78,17 @@ pub fn process_facts(what: &str) {
     if !on() {
         return;
     }
+    // (Windows only: priority class and power throttling have no such read here)
+    #[cfg(not(windows))]
+    {
+        mark(&format!("{what}: process facts are Windows-only"));
+        return;
+    }
+    #[cfg(windows)]
     use windows::Win32::System::Threading::{
         GetCurrentProcess, GetPriorityClass, GetProcessInformation, PROCESS_POWER_THROTTLING_CURRENT_VERSION, PROCESS_POWER_THROTTLING_STATE, ProcessPowerThrottling,
     };
+    #[cfg(windows)]
     unsafe {
         let me = GetCurrentProcess();
         let class = GetPriorityClass(me);

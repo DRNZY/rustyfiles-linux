@@ -1587,9 +1587,13 @@ impl QuickSearch {
         let wid = window.window_handle().window_id();
         let me_hwnd = crate::look::window::hwnd_of(window);
         let query = self.input.read(cx).value().to_string();
+        // (Windows only: the UI thread id and capture release for the OLE drag)
+        #[cfg(windows)]
         let ui_thread = unsafe { windows::Win32::System::Threading::GetCurrentThreadId() };
+        #[cfg(not(windows))]
+        let ui_thread = 0;
+        #[cfg(windows)]
         unsafe {
-            // Release GPUI's mouse capture so the Windows shell OLE drag loop can take over.
             let _ = windows::Win32::UI::Input::KeyboardAndMouse::ReleaseCapture();
         }
         rf_win::dnd::drag_asked();
@@ -1667,6 +1671,13 @@ fn should_close_after_drag(effect: u32, me: isize, front: isize) -> bool {
 
 /// The class and the program of a window, for the log: "Chrome_WidgetWin_1 of chrome.exe".
 fn window_owner(hwnd: isize) -> String {
+    // (Windows only: class and program of a window; elsewhere just the id)
+    #[cfg(not(windows))]
+    {
+        return if hwnd == 0 { "no window".into() } else { format!("window {hwnd}") };
+    }
+    #[cfg(windows)]
+    {
     use windows::Win32::Foundation::HWND;
     use windows::Win32::UI::WindowsAndMessaging::{GetClassNameW, GetWindowThreadProcessId};
     if hwnd == 0 {
@@ -1680,6 +1691,7 @@ fn window_owner(hwnd: isize) -> String {
     unsafe { GetWindowThreadProcessId(h, Some(&mut pid)) };
     let exe = rf_win::switcher::source::exe_of(pid).and_then(|p| p.file_name().map(|f| f.to_string_lossy().into_owned())).unwrap_or_else(|| format!("pid {pid}"));
     format!("{class} of {exe}")
+    }
 }
 
 fn close_later<T>(cx: &mut Context<T>) {

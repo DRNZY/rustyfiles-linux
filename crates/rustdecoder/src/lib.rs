@@ -44,6 +44,9 @@ pub mod player;
 pub mod playback;
 #[cfg(windows)]
 pub mod present;
+#[cfg(not(windows))]
+#[path = "present_stub.rs"]
+pub mod present;
 pub mod dxva_h264;
 pub mod dxva_vp9;
 pub mod vp9;
@@ -59,6 +62,9 @@ pub mod h264dec;
 #[cfg(windows)]
 pub mod video;
 #[cfg(windows)]
+pub mod window;
+#[cfg(not(windows))]
+#[path = "window_stub.rs"]
 pub mod window;
 
 #[cfg(windows)]

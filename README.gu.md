@@ -34,17 +34,17 @@
 </table>
 
 <p align="center">
-  <a href="https://github.com/gelenmedya/rustyfiles/releases/latest"><img alt="નવીનતમ સંસ્કરણ" src="https://img.shields.io/github/v/release/gelenmedya/rustyfiles?label=download&labelColor=232326&color=ff6a1a"></a>
-  <a href="https://github.com/gelenmedya/rustyfiles/releases"><img alt="ડાઉનલોડ્સ" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fgelenmedya%2Frustyfiles%2Fbadges%2Fdownloads.json"></a>
+  <a href="https://github.com/DRNZY/rustyfiles-linux/releases/latest"><img alt="નવીનતમ સંસ્કરણ" src="https://img.shields.io/github/v/release/DRNZY/rustyfiles-linux?label=download&labelColor=232326&color=ff6a1a"></a>
+  <a href="https://github.com/DRNZY/rustyfiles-linux/releases"><img alt="ડાઉનલોડ્સ" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fgelenmedya%2Frustyfiles%2Fbadges%2Fdownloads.json"></a>
   <img alt="Windows 11, x64 અને ARM64" src="https://img.shields.io/badge/Windows_11-x64_%7C_ARM64-3d3d44?labelColor=232326">
   <img alt="Apple silicon અને Intel પર macOS 26, બીટા" src="https://img.shields.io/badge/macOS_26-Apple_silicon_and_Intel_(beta)-3d3d44?labelColor=232326">
-  <a href="https://github.com/gelenmedya/rustyfiles/releases/latest"><img alt="દરેક સંસ્કરણ VirusTotal પર સ્કેન કરવામાં આવે છે: રિપોર્ટ્સ રિલીઝ નોટ્સના અંતે લિંક કરેલા છે" src="https://img.shields.io/badge/VirusTotal-every_release_scanned-3d3d44?labelColor=232326"></a>
+  <a href="https://github.com/DRNZY/rustyfiles-linux/releases/latest"><img alt="દરેક સંસ્કરણ VirusTotal પર સ્કેન કરવામાં આવે છે: રિપોર્ટ્સ રિલીઝ નોટ્સના અંતે લિંક કરેલા છે" src="https://img.shields.io/badge/VirusTotal-every_release_scanned-3d3d44?labelColor=232326"></a>
   <a href="LICENSE"><img alt="MIT લાઇસન્સ" src="https://img.shields.io/badge/license-MIT-3d3d44?labelColor=232326"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/gelenmedya/rustyfiles/releases/latest/download/rustyfiles-win-Setup.exe"><img alt="Windows માટે ડાઉનલોડ કરો" src="https://img.shields.io/badge/Download_for_Windows-FF6A1A?style=for-the-badge&logo=windows11&logoColor=white"></a>
-  <a href="https://github.com/gelenmedya/rustyfiles/releases/latest/download/rustyfiles-mac.dmg"><img alt="macOS માટે ડાઉનલોડ કરો (બીટા)" src="https://img.shields.io/badge/Download_for_macOS_(beta)-232326?style=for-the-badge&logo=apple&logoColor=white"></a>
+  <a href="https://github.com/DRNZY/rustyfiles-linux/releases/latest/download/rustyfiles-win-Setup.exe"><img alt="Windows માટે ડાઉનલોડ કરો" src="https://img.shields.io/badge/Download_for_Windows-FF6A1A?style=for-the-badge&logo=windows11&logoColor=white"></a>
+  <a href="https://github.com/DRNZY/rustyfiles-linux/releases/latest/download/rustyfiles-mac.dmg"><img alt="macOS માટે ડાઉનલોડ કરો (બીટા)" src="https://img.shields.io/badge/Download_for_macOS_(beta)-232326?style=for-the-badge&logo=apple&logoColor=white"></a>
   <br>
   <a href="https://rustyfiles.com"><img alt="વેબસાઇટ" src="https://img.shields.io/badge/rustyfiles.com-232326?style=flat-square&logo=googlechrome&logoColor=white"></a>
   <a href="https://discord.gg/K2banZ36zJ"><img alt="Discord માં જોડાઓ" src="https://img.shields.io/badge/Discord-5865F2?style=flat-square&logo=discord&logoColor=white"></a>
@@ -55,7 +55,7 @@
 </p>
 
 > [!IMPORTANT]
-> **rustyfiles ફક્ત આ રિપોઝીટરીના [Releases](https://github.com/gelenmedya/rustyfiles/releases),
+> **rustyfiles ફક્ત આ રિપોઝીટરીના [Releases](https://github.com/DRNZY/rustyfiles-linux/releases),
 > [rustyfiles.com](https://rustyfiles.com) (જે અહીં લિંક કરે છે) અથવા તેના [Scoop બકેટ](https://github.com/gelenmedya/scoop-rustyfiles) પરથી જ મેળવો.**
 > ઇન્સ્ટોલ કરેલી નકલો Releases માંથી આપમેળે અપડેટ થાય છે. rustyfiles.org જેવી સાઇટ્સ અને અન્ય એકાઉન્ટ્સ પર આ રિપોઝીટરીની નકલો
 > મારી નથી, અને rustyfiles.org દ્વારા આપવામાં આવતું ડાઉનલોડ અમારી ફાઇલ નહોતી. rustyfiles તરફથી કોઈ પણ તમને તેને ઇન્સ્ટોલ કરવા અથવા
@@ -314,12 +314,12 @@ rustyfiles નું પોતાનું ડાઉનલોડ મેનેજ
 
 ## ઇન્સ્ટોલેશન (Installation)
 
-> **rustyfiles ને ફક્ત આ રિપોઝીટરીના Releases, [rustyfiles.com](https://rustyfiles.com), winget અથવા Scoop પરથી જ ડાઉનલોડ કરો.** rustyfiles.org અને આ પ્રકારની અન્ય સાઇટ્સ અમારી નથી: rustyfiles.org એક છુપાયેલા ક્રિપ્ટોકરન્સી માઇનર ([#1204](https://github.com/gelenmedya/rustyfiles/issues/1204)) સાથે એક નકલનું વિતરણ કરે છે.
+> **rustyfiles ને ફક્ત આ રિપોઝીટરીના Releases, [rustyfiles.com](https://rustyfiles.com), winget અથવા Scoop પરથી જ ડાઉનલોડ કરો.** rustyfiles.org અને આ પ્રકારની અન્ય સાઇટ્સ અમારી નથી: rustyfiles.org એક છુપાયેલા ક્રિપ્ટોકરન્સી માઇનર ([#1204](https://github.com/DRNZY/rustyfiles-linux/issues/1204)) સાથે એક નકલનું વિતરણ કરે છે.
 
-**Windows.** [rustyfiles-win-Setup.exe ડાઉનલોડ કરો](https://github.com/gelenmedya/rustyfiles/releases/latest/download/rustyfiles-win-Setup.exe)
+**Windows.** [rustyfiles-win-Setup.exe ડાઉનલોડ કરો](https://github.com/DRNZY/rustyfiles-linux/releases/latest/download/rustyfiles-win-Setup.exe)
 (આશરે 50 MB) અને તેને ખોલો. જો Windows કહે «Windows protected your PC», તો **વધુ માહિતી (More info)** પર ક્લિક કરો અને પછી **તેમ છતાં ચલાવો (Run anyway)** પર: ઇન્સ્ટોલર પાસે હજુ સુધી કોડ સહી નથી, અને દરેક સંસ્કરણને [VirusTotal](https://www.virustotal.com) પર સ્કેન કરવામાં આવે છે (રિપોર્ટ્સ તેના રિલીઝ નોટ્સના અંતે લિંક કરેલા છે). rustyfiles આપમેળે ખુલે છે અને તમારા સ્ટાર્ટ મેનૂમાં દેખાય છે. એડમિનિસ્ટ્રેટર પાસવર્ડની જરૂર નથી; અપડેટ્સ બેકગ્રાઉન્ડમાં શાંતિથી ઇન્સ્ટોલ થઈ જાય છે.
 
-**macOS (બીટા).** [rustyfiles-mac.dmg ડાઉનલોડ કરો](https://github.com/gelenmedya/rustyfiles/releases/latest/download/rustyfiles-mac.dmg), તેને ખોલો અને rustyfiles ને Applications માં ખેંચો. Apple એ તેને સાઇન અને નોટરાઇઝ કર્યું છે, તેથી તે અન્ય કોઈપણ Mac એપની જેમ ખુલે છે.
+**macOS (બીટા).** [rustyfiles-mac.dmg ડાઉનલોડ કરો](https://github.com/DRNZY/rustyfiles-linux/releases/latest/download/rustyfiles-mac.dmg), તેને ખોલો અને rustyfiles ને Applications માં ખેંચો. Apple એ તેને સાઇન અને નોટરાઇઝ કર્યું છે, તેથી તે અન્ય કોઈપણ Mac એપની જેમ ખુલે છે.
 
 <details>
 <summary><b>Scoop, પોર્ટેબલ, ARM64, ડિફોલ્ટ ફાઇલ મેનેજર, અનઇન્સ્ટોલેશન</b></summary>
@@ -331,7 +331,7 @@ scoop bucket add rustyfiles https://github.com/gelenmedya/scoop-rustyfiles
 scoop install rustyfiles/rustyfiles
 ```
 
-**પોર્ટેબલ અથવા ARM64:** એક પોર્ટેબલ ઝિપ અને એક ARM64 ઇન્સ્ટોલર (`rustyfiles-win-arm64-Setup.exe`) [Releases](https://github.com/gelenmedya/rustyfiles/releases) પૃષ્ઠ પર ઉપલબ્ધ છે. Windows 11 જરૂરી છે (Windows 10 પર પરીક્ષણ કરવામાં આવ્યું નથી). Linux નું આયોજન છે.
+**પોર્ટેબલ અથવા ARM64:** એક પોર્ટેબલ ઝિપ અને એક ARM64 ઇન્સ્ટોલર (`rustyfiles-win-arm64-Setup.exe`) [Releases](https://github.com/DRNZY/rustyfiles-linux/releases) પૃષ્ઠ પર ઉપલબ્ધ છે. Windows 11 જરૂરી છે (Windows 10 પર પરીક્ષણ કરવામાં આવ્યું નથી). Linux નું આયોજન છે.
 
 **rustyfiles માં ફોલ્ડર્સ અને <kbd>Win</kbd>+<kbd>E</kbd>:** સેટિંગ્સ › એડવાન્સ્ડ › ડિફોલ્ટ ફાઇલ મેનેજર તરીકે સેટ કરો ને સક્ષમ કરો. તમે તેને કોઈપણ સમયે બંધ કરી શકો છો.
 
@@ -351,7 +351,7 @@ Remove-Item -Recurse "HKCU:\Software\Classes\CLSID\{DC1C5A9C-E88A-4dde-A5A1-60F8
 તમને [Rust](https://rustup.rs) 1.95 અથવા પછીના સંસ્કરણ અને «Desktop development with C++» વર્કલોડ સાથે Visual Studio Build Tools ની જરૂર છે (એક નિર્ભરતા, zstd, C કોડ કમ્પાઇલ કરે છે).
 
 ```powershell
-git clone https://github.com/gelenmedya/rustyfiles
+git clone https://github.com/DRNZY/rustyfiles-linux
 cd rustyfiles
 .\scripts\install.ps1            # builds, then installs for your user
 .\scripts\install.ps1 -Default   # also makes it the default file manager

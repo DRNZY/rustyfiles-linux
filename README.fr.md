@@ -31,17 +31,17 @@
 </table>
 
 <p align="center">
-  <a href="https://github.com/gelenmedya/rustyfiles/releases/latest"><img alt="Dernière version" src="https://img.shields.io/github/v/release/gelenmedya/rustyfiles?label=download&labelColor=232326&color=ff6a1a"></a>
-  <a href="https://github.com/gelenmedya/rustyfiles/releases"><img alt="Téléchargements" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fgelenmedya%2Frustyfiles%2Fbadges%2Fdownloads.json"></a>
+  <a href="https://github.com/DRNZY/rustyfiles-linux/releases/latest"><img alt="Dernière version" src="https://img.shields.io/github/v/release/DRNZY/rustyfiles-linux?label=download&labelColor=232326&color=ff6a1a"></a>
+  <a href="https://github.com/DRNZY/rustyfiles-linux/releases"><img alt="Téléchargements" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fgelenmedya%2Frustyfiles%2Fbadges%2Fdownloads.json"></a>
   <img alt="Windows 11, x64 et ARM64" src="https://img.shields.io/badge/Windows_11-x64_%7C_ARM64-3d3d44?labelColor=232326">
   <img alt="macOS 26 sur Apple silicon et Intel, bêta" src="https://img.shields.io/badge/macOS_26-Apple_silicon_and_Intel_(beta)-3d3d44?labelColor=232326">
-  <a href="https://github.com/gelenmedya/rustyfiles/releases/latest"><img alt="Chaque version est analysée sur VirusTotal : les rapports sont liés à la fin de ses notes de version" src="https://img.shields.io/badge/VirusTotal-every_release_scanned-3d3d44?labelColor=232326"></a>
+  <a href="https://github.com/DRNZY/rustyfiles-linux/releases/latest"><img alt="Chaque version est analysée sur VirusTotal : les rapports sont liés à la fin de ses notes de version" src="https://img.shields.io/badge/VirusTotal-every_release_scanned-3d3d44?labelColor=232326"></a>
   <a href="LICENSE"><img alt="Licence MIT" src="https://img.shields.io/badge/license-MIT-3d3d44?labelColor=232326"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/gelenmedya/rustyfiles/releases/latest/download/rustyfiles-win-Setup.exe"><img alt="Télécharger pour Windows" src="https://img.shields.io/badge/Download_for_Windows-FF6A1A?style=for-the-badge&logo=windows11&logoColor=white"></a>
-  <a href="https://github.com/gelenmedya/rustyfiles/releases/latest/download/rustyfiles-mac.dmg"><img alt="Télécharger pour macOS (bêta)" src="https://img.shields.io/badge/Download_for_macOS_(beta)-232326?style=for-the-badge&logo=apple&logoColor=white"></a>
+  <a href="https://github.com/DRNZY/rustyfiles-linux/releases/latest/download/rustyfiles-win-Setup.exe"><img alt="Télécharger pour Windows" src="https://img.shields.io/badge/Download_for_Windows-FF6A1A?style=for-the-badge&logo=windows11&logoColor=white"></a>
+  <a href="https://github.com/DRNZY/rustyfiles-linux/releases/latest/download/rustyfiles-mac.dmg"><img alt="Télécharger pour macOS (bêta)" src="https://img.shields.io/badge/Download_for_macOS_(beta)-232326?style=for-the-badge&logo=apple&logoColor=white"></a>
   <a href="https://sourceforge.net/projects/rustyfiles/"><img alt="Download from SourceForge" src="https://img.shields.io/badge/SourceForge-232326?style=for-the-badge&logo=sourceforge&logoColor=white"></a>
   <br>
   <a href="https://rustyfiles.com"><img alt="Site web" src="https://img.shields.io/badge/rustyfiles.com-232326?style=flat-square&logo=googlechrome&logoColor=white"></a>
@@ -57,10 +57,10 @@
 > "Trojan:Win32/Wacatac.B!ml"). C'est un faux positif.** Il s'agit d'une estimation par apprentissage automatique concernant le petit
 > lanceur que l'installateur (Velopack) place à côté de l'application. Depuis la 1.1.6, ce lanceur est le nôtre, compilé à partir de ce dépôt (`crates/rf-launcher`), dans l'installateur, dans le zip portable
 > et dans chaque copie mise à jour. Nous attendons toujours un certificat de signature de code de SignPath Foundation pour signer chaque
-> version. Les fichiers ont été signalés à Microsoft. Détails et suivi dans [#1200](https://github.com/gelenmedya/rustyfiles/issues/1200).
+> version. Les fichiers ont été signalés à Microsoft. Détails et suivi dans [#1200](https://github.com/DRNZY/rustyfiles-linux/issues/1200).
 
 > [!IMPORTANT]
-> **Téléchargez rustyfiles uniquement depuis les [Releases](https://github.com/gelenmedya/rustyfiles/releases) de ce dépôt, depuis
+> **Téléchargez rustyfiles uniquement depuis les [Releases](https://github.com/DRNZY/rustyfiles-linux/releases) de ce dépôt, depuis
 > [rustyfiles.com](https://rustyfiles.com) (qui renvoie ici), depuis son [bucket Scoop](https://github.com/gelenmedya/scoop-rustyfiles) ou depuis son [miroir SourceForge](https://sourceforge.net/projects/rustyfiles/).**
 > Les copies installées se mettent à jour elles-mêmes depuis Releases. Les sites comme rustyfiles.org et les copies de ce dépôt sous d'autres comptes ne sont pas à moi, et le téléchargement proposé par rustyfiles.org n'était pas notre fichier. Personne de rustyfiles ne vous demandera de coller une commande dans PowerShell ou dans la boîte Exécuter pour l'installer ou la réparer : un commentaire ou un message qui le fait est un logiciel malveillant. GitHub affiche le SHA-256 de chaque fichier de version à côté de lui, et les notes de chaque version se terminent par ses analyses VirusTotal.
 
@@ -327,15 +327,15 @@ Le même gestionnaire de fichiers, dessiné nativement avec AppKit et Liquid Gla
 
 ## Installation
 
-> **Téléchargez rustyfiles uniquement depuis les Releases de ce dépôt, [rustyfiles.com](https://rustyfiles.com), winget, Scoop ou [SourceForge](https://sourceforge.net/projects/rustyfiles/).** rustyfiles.org et les autres sites qui lui ressemblent ne sont pas à nous : rustyfiles.org distribue une copie contenant un mineur de cryptomonnaie caché ([#1204](https://github.com/gelenmedya/rustyfiles/issues/1204)).
+> **Téléchargez rustyfiles uniquement depuis les Releases de ce dépôt, [rustyfiles.com](https://rustyfiles.com), winget, Scoop ou [SourceForge](https://sourceforge.net/projects/rustyfiles/).** rustyfiles.org et les autres sites qui lui ressemblent ne sont pas à nous : rustyfiles.org distribue une copie contenant un mineur de cryptomonnaie caché ([#1204](https://github.com/DRNZY/rustyfiles-linux/issues/1204)).
 
-**Windows.** [Télécharger rustyfiles-win-Setup.exe](https://github.com/gelenmedya/rustyfiles/releases/latest/download/rustyfiles-win-Setup.exe)
+**Windows.** [Télécharger rustyfiles-win-Setup.exe](https://github.com/DRNZY/rustyfiles-linux/releases/latest/download/rustyfiles-win-Setup.exe)
 (environ 50 MB), puis ouvrez-le. Si Windows affiche « Windows a protégé votre PC », cliquez sur **Informations complémentaires**, puis sur
 **Exécuter quand même** : le programme d'installation n'est pas encore signé numériquement, et chaque version est analysée sur
 [VirusTotal](https://www.virustotal.com) (les rapports sont liés à la fin de ses notes de version).
 rustyfiles s'ouvre tout seul et figure dans votre menu Démarrer. Pas de mot de passe administrateur ; les mises à jour s'installent discrètement en arrière-plan.
 
-**macOS (bêta).** [Télécharger rustyfiles-mac.dmg](https://github.com/gelenmedya/rustyfiles/releases/latest/download/rustyfiles-mac.dmg),
+**macOS (bêta).** [Télécharger rustyfiles-mac.dmg](https://github.com/DRNZY/rustyfiles-linux/releases/latest/download/rustyfiles-mac.dmg),
 ouvrez-le et glissez rustyfiles dans Applications. Il est signé et notarié par Apple, il s'ouvre donc comme n'importe quelle autre app Mac.
 
 <details>
@@ -348,7 +348,7 @@ scoop bucket add rustyfiles https://github.com/gelenmedya/scoop-rustyfiles
 scoop install rustyfiles/rustyfiles
 ```
 
-**Portable ou ARM64 :** une archive zip portable et un programme d'installation ARM64 (`rustyfiles-win-arm64-Setup.exe`) se trouvent sur la page des [Releases](https://github.com/gelenmedya/rustyfiles/releases). Windows 11 est requis (Windows 10 n'a pas été testé). Un portage Linux est en cours sur main ; il n'y a pas encore de téléchargement pour Linux.
+**Portable ou ARM64 :** une archive zip portable et un programme d'installation ARM64 (`rustyfiles-win-arm64-Setup.exe`) se trouvent sur la page des [Releases](https://github.com/DRNZY/rustyfiles-linux/releases). Windows 11 est requis (Windows 10 n'a pas été testé). Un portage Linux est en cours sur main ; il n'y a pas encore de téléchargement pour Linux.
 
 **Dossiers et <kbd>Win</kbd>+<kbd>E</kbd> dans rustyfiles :** activez Paramètres › Avancé › Définir comme gestionnaire de fichiers par défaut. Vous pouvez le désactiver à tout moment.
 
@@ -368,7 +368,7 @@ Remove-Item -Recurse "HKCU:\Software\Classes\CLSID\{DC1C5A9C-E88A-4dde-A5A1-60F8
 Il vous faut [Rust](https://rustup.rs) 1.95 ou plus récent, et les Visual Studio Build Tools avec la charge de travail « Développement Desktop en C++ » (une dépendance, zstd, compile du code C).
 
 ```powershell
-git clone https://github.com/gelenmedya/rustyfiles
+git clone https://github.com/DRNZY/rustyfiles-linux
 cd rustyfiles
 .\scripts\install.ps1            # compile, puis installe pour votre utilisateur
 .\scripts\install.ps1 -Default   # en fait aussi le gestionnaire de fichiers par défaut
@@ -485,7 +485,7 @@ Plus de cent personnes ont envoyé du code à rustyfiles. Ceux qui en ont fait l
 
 Ils ont trouvé et signalé en privé des problèmes de sécurité, pour qu'ils soient corrigés avant que quiconque ne le sache : [Ruchir317](https://github.com/Ruchir317), [ericplane](https://github.com/ericplane), [nqt-mnm](https://github.com/nqt-mnm), [Liam-G](https://github.com/Liam-G), [AlvistCruise](https://github.com/AlvistCruise), [pmrochen](https://github.com/pmrochen).
 
-Toutes les personnes qui ont ouvert une issue, testé une bêta ou répondu à quelqu'un sur Discord en font aussi partie. La liste complète est sur [GitHub](https://github.com/gelenmedya/rustyfiles/graphs/contributors).
+Toutes les personnes qui ont ouvert une issue, testé une bêta ou répondu à quelqu'un sur Discord en font aussi partie. La liste complète est sur [GitHub](https://github.com/DRNZY/rustyfiles-linux/graphs/contributors).
 
 ## Soutiens
 

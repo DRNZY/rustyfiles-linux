@@ -17,6 +17,25 @@ pub mod app_icon {
 pub mod apps_direct {}
 
 pub mod appvolume {
+    /// One app's sound level (0.0 to 1.0, and whether muted), as on Windows: there are no per-app audio sessions to
+    /// read or turn on Linux yet, so [`nudge`] never produces one.
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    pub struct Level {
+        pub volume: f32,
+        pub muted: bool,
+    }
+
+    impl Level {
+        /// The level as the number a volume mixer shows (0 to 100).
+        pub fn percent(&self) -> i32 {
+            (self.volume.clamp(0.0, 1.0) * 100.0).round() as i32
+        }
+    }
+
+    /// Turns the app's level by `notches` and returns it now, as on Windows: `None` when the app has no sound session,
+    /// which is always here, so nothing is changed and the wheel does nothing.
+    pub fn nudge(_app_windows: &[isize], _all_windows: &[isize], _notches: i32) -> Option<Level> { None }
+
     pub fn wheel_lines() -> u32 { 3 }
     pub fn notches_of_lines(lines: f32, lines_per_notch: u32) -> f32 {
         lines / lines_per_notch.max(1) as f32
@@ -345,11 +364,40 @@ pub mod default_fm {
     pub fn note_forward(_arg: &str) {}
     pub fn other_folder_handler(_classes: &str) -> Option<OtherHandler> { None }
     pub fn take_over_folders(exe: &str, classes: &str) -> anyhow::Result<()> { enable(exe, classes) }
+
+    /// Whether `arg` names a place of the shell rather than a path (`::{CLSID}...`, `shell:...`), as on Windows: the
+    /// same spellings are recognised so such an argument is never mistaken for a folder here either.
+    pub fn is_shell_place(arg: &str) -> bool {
+        let a = arg.trim().trim_matches('"');
+        a.starts_with("::") || a.get(..6).is_some_and(|p| p.eq_ignore_ascii_case("shell:"))
+    }
+
+    /// Opens a shell place in Explorer, as on Windows: there is no Explorer to open it in on Linux, so false.
+    pub fn open_place_in_explorer(_arg: &str) -> bool { false }
 }
 
 pub mod desktop {
     pub mod cover {
         pub fn is_cover(_hwnd: isize) -> bool { false }
+        // Giving the foreground to one of our cover windows, as on Windows: there is no cover window of ours on Linux
+        // to foreground, so this does nothing.
+        pub fn activate(_hwnd: isize) {}
+    }
+    pub mod binwatch {
+        use std::path::PathBuf;
+        // The trash folders to watch for the bin's picture, as on Windows: the freedesktop trash is per user under
+        // XDG_DATA_HOME and is not watched here yet, so there are none.
+        pub fn existing_bin_dirs() -> Vec<PathBuf> { Vec::new() }
+    }
+    pub mod explorer_icons {
+        use std::path::Path;
+        // The record file's name, in the settings folder, as on Windows: nothing hides another program's desktop
+        // icons on Linux, but the names around it keep the same answers (never hidden, so showing back is a no-op).
+        pub const RECORD_FILE: &str = "explorer-icons-hidden.txt";
+        pub fn hide(_record: Option<&Path>) {}
+        pub fn show_back(_record: Option<&Path>) {}
+        pub fn show_back_now() -> bool { false }
+        pub fn recover(_record: &Path) {}
     }
     pub mod regnotify {
         use std::sync::Arc;
@@ -361,6 +409,21 @@ pub mod desktop {
     pub mod shared_delete {
         pub const ARG: &str = "--delete-shared-desktop";
         pub fn helper_main(_args: &[String]) -> i32 { 0 }
+
+        /// The answer of an elevated delete of the shared desktop items, as on Windows.
+        #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+        pub enum Outcome {
+            /// Every item is gone.
+            Done,
+            /// The user said no to the administrator question. Nothing was changed.
+            Declined,
+            /// The copy could not be started, did not answer in time, or left items.
+            Failed,
+        }
+
+        // Deleting the Public Desktop's items in an elevated copy, as on Windows: there is no UAC-style prompt or
+        // shared desktop folder to elevate against here, so nothing is deleted and the answer is Failed.
+        pub fn delete_elevated(_paths: &[std::path::PathBuf]) -> Outcome { Outcome::Failed }
     }
 }
 
@@ -419,6 +482,20 @@ pub mod dnd {
     }
     pub fn set_plain_drag(_mode: u8) {}
     pub fn sweep_drag_images() {}
+    /// Runs a modal drag whose files are extracted on a background thread, as on Windows: there is no OLE drag to
+    /// start on Linux, so the extraction handle is joined (its files are discarded, never dropped into anything) and
+    /// an extraction failure is reported, as a failed drag would be.
+    pub fn drag_out_deferred(
+        _owner: isize,
+        _ui_thread: u32,
+        ready: std::thread::JoinHandle<anyhow::Result<Vec<PathBuf>>>,
+    ) -> anyhow::Result<DropEffect> {
+        match ready.join() {
+            Ok(Ok(_paths)) => Ok(DropEffect(0)),
+            Ok(Err(e)) => Err(e),
+            Err(_) => Err(anyhow::anyhow!("the drag extraction thread panicked")),
+        }
+    }
 }
 
 pub mod dock {
@@ -446,14 +523,60 @@ pub mod dock {
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
         #[serde(rename_all = "lowercase")]
         pub enum DockEdge { #[default] Bottom, Top, Left, Right }
-        #[derive(Debug, Clone, Copy, Default)]
+        #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
         pub struct Rect { pub left: i32, pub top: i32, pub right: i32, pub bottom: i32 }
         impl Rect {
+            pub const fn new(left: i32, top: i32, right: i32, bottom: i32) -> Rect {
+                Rect { left, top, right, bottom }
+            }
+            pub const fn from_xywh(x: i32, y: i32, w: i32, h: i32) -> Rect {
+                Rect { left: x, top: y, right: x + w, bottom: y + h }
+            }
+            pub const fn width(&self) -> i32 {
+                self.right - self.left
+            }
+            pub const fn height(&self) -> i32 {
+                self.bottom - self.top
+            }
             pub fn contains(&self, x: i32, y: i32) -> bool {
                 x >= self.left && x < self.right && y >= self.top && y < self.bottom
             }
         }
         pub fn set_radius(_r: f32) {}
+
+        /// The space between Start and the apps when centred together, logical px (the least gap 8 plus the middle
+        /// island's reserve 40, as on Windows), unless the user chose another.
+        pub const LEFT_CENTRE_SPACE: f32 = 48.0;
+        /// The islands' corner radius in logical px when nothing else is chosen.
+        pub const DEFAULT_RADIUS: f32 = 24.0;
+
+        /// Converts between screen coordinates and the dock's along-edge/inward axes, as on Windows: the right (and
+        /// left) edge's along-edge coordinate is screen Y, the bottom (and top) is screen X. Its own inverse.
+        pub fn edge_axes(rect: Rect, edge: DockEdge) -> Rect {
+            match edge {
+                DockEdge::Bottom | DockEdge::Top => rect,
+                DockEdge::Right | DockEdge::Left => Rect::new(rect.top, rect.left, rect.bottom, rect.right),
+            }
+        }
+
+        /// Logical px to device px, as on Windows (round half up).
+        pub fn px(logical: f32, scale: f32) -> i32 {
+            (logical * scale).round() as i32
+        }
+
+        /// The width of the middle island for these item sizes (logical px, icons only, in order) and this many thin
+        /// separators, as on Windows: padding 12 on both sides, the items, a 1px separator each and a 10px gap
+        /// between every two neighbouring items.
+        pub fn middle_width(icon_sizes: &[f32], separators: usize) -> f32 {
+            const DOCK_PADDING: f32 = 12.0;
+            const ICON_GAP: f32 = 10.0;
+            const SEPARATOR_WIDTH: f32 = 1.0;
+            let items = icon_sizes.len() + separators;
+            if items == 0 {
+                return 2.0 * DOCK_PADDING;
+            }
+            2.0 * DOCK_PADDING + icon_sizes.iter().sum::<f32>() + separators as f32 * SEPARATOR_WIDTH + (items - 1) as f32 * ICON_GAP
+        }
     }
     pub mod magnify {
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
@@ -461,10 +584,81 @@ pub mod dock {
         pub enum Strength { Off, Subtle, #[default] Full }
     }
     pub mod monitors {
+        use super::layout::Rect;
+
+        /// The primary monitor as the dock sees it, device px, as on Windows.
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub struct MonitorInfo {
+            pub handle: isize,
+            pub rect: Rect,
+            pub work: Rect,
+            pub dpi: u32,
+        }
+
+        impl MonitorInfo {
+            /// Device px per logical px.
+            pub fn scale(&self) -> f32 {
+                self.dpi as f32 / 96.0
+            }
+        }
+
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
         #[serde(rename_all = "lowercase")]
         pub enum AppsWhere { #[default] Everywhere, WindowMonitor }
         pub fn monitor_of_window(_hwnd: isize) -> Option<isize> { None }
+    }
+    pub mod monitors_info {
+        // (kept for symmetry with the Windows module's home; the type itself
+        // lives in `monitors` below, as rf-win's dock::system has it)
+    }
+    pub mod thin {
+        /// How long the pointer must rest within [`INTENT_SLACK`] for intent.
+        pub const INTENT_MS: u64 = 50;
+        /// The rest area's half-width in logical px, as on Windows.
+        pub const INTENT_SLACK: f32 = 5.0;
+
+        #[derive(Debug, Clone, Default)]
+        pub struct Intent {
+            rest: Option<(i32, i32, u64)>,
+        }
+
+        impl Intent {
+            /// One look at the pointer, as on Windows: true once it has kept
+            /// within `slack` px of one place for [`INTENT_MS`].
+            pub fn inside(&mut self, now: u64, x: i32, y: i32, slack: i32) -> bool {
+                match self.rest {
+                    Some((rx, ry, since)) if (x - rx).abs() <= slack && (y - ry).abs() <= slack => now.saturating_sub(since) >= INTENT_MS,
+                    _ => {
+                        self.rest = Some((x, y, now));
+                        false
+                    }
+                }
+            }
+
+            pub fn outside(&mut self) {
+                self.rest = None;
+            }
+        }
+
+        pub fn reserved_thickness(_unit: f32, _thin: bool) -> i32 {
+            0
+        }
+    }
+    pub mod fullscreen {
+        /// A capture overlay in front: there is no such window on Linux.
+        pub fn is_capture_overlay(_hwnd: isize) -> bool { false }
+        pub fn set_ignored_apps(_list: &str) {}
+    }
+    pub mod dragkeys {
+        pub fn escape_down() -> bool { false }
+    }
+    pub mod startapps {
+        /// Launching a Start-menu app goes through the desktop file here; the
+        /// stub only needs the call to exist for the search window.
+        pub fn launch(app: &crate::apps::App) -> anyhow::Result<()> {
+            let _ = app;
+            Ok(())
+        }
     }
     pub mod panel {
         use super::layout::Rect;
@@ -497,6 +691,101 @@ pub mod dock {
 }
 
 pub mod engine_guard {
+    use std::time::Duration;
+
+    /// The kinds of operation the shell engine does for the app, as on Windows: the same names so the app's sentences
+    /// for these failures ("nothing was changed", "the rest was done") match theirs word for word.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum Op {
+        Rename,
+        PermanentDelete,
+        RecycleDelete,
+        Copy,
+        Move,
+        /// Restoring items from the Recycle Bin (also what undoing a delete does).
+        RestoreFromBin,
+        /// Deleting items inside the Recycle Bin for good.
+        DeleteFromBin,
+    }
+
+    impl Op {
+        /// For the English message.
+        pub fn what(self) -> &'static str {
+            match self {
+                Op::Rename => "Renaming",
+                Op::PermanentDelete => "Deleting some of these items",
+                Op::RecycleDelete => "Moving to the Recycle Bin",
+                Op::Copy => "This copy",
+                Op::Move => "This move",
+                Op::RestoreFromBin => "Restoring from the Recycle Bin",
+                Op::DeleteFromBin => "Deleting in the Recycle Bin",
+            }
+        }
+    }
+
+    /// The operation needs the Windows shell and no shell is running. Nothing was changed. (Typed here too, so an
+    /// error raised with this type reads the same in the app on Linux; Linux's own engine never raises it.)
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub struct NoShellEngine {
+        pub op: Op,
+    }
+
+    impl std::fmt::Display for NoShellEngine {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            write!(f, "{} needs the Windows shell (Explorer), and no shell is running. Nothing was changed.", self.op.what())
+        }
+    }
+
+    impl std::error::Error for NoShellEngine {}
+
+    /// Part of an operation was done and the rest could not be: raised AFTER something was changed, so it never says
+    /// "nothing was changed" (as on Windows).
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub struct PartlyDone {
+        pub op: Op,
+        /// How many top-level items are left (`None`: not counted).
+        pub left: Option<usize>,
+    }
+
+    impl std::fmt::Display for PartlyDone {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            let items = match self.left {
+                Some(1) => "1 item".to_string(),
+                Some(n) => format!("{n} items"),
+                None => "Some items".to_string(),
+            };
+            match self.op {
+                Op::Copy | Op::Move => {
+                    let verb = if self.op == Op::Copy { "copied" } else { "moved" };
+                    write!(f, "{items} could not be {verb} because that needs the Windows shell (Explorer), and no shell is running. Everything else was done.")
+                }
+                _ => write!(f, "{items} could not be deleted (locked, read-only or access denied); the rest was deleted. No shell is running to show details."),
+            }
+        }
+    }
+
+    impl std::error::Error for PartlyDone {}
+
+    /// The shell engine did not start working within the limit.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub struct EngineStalled {
+        pub op: Op,
+        pub waited: Duration,
+    }
+
+    impl std::fmt::Display for EngineStalled {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            write!(
+                f,
+                "The Windows file engine did not start within {} s ({}). Explorer may have closed or hung; the operation may still finish, look at the engine's own window.",
+                self.waited.as_secs(),
+                self.op.what()
+            )
+        }
+    }
+
+    impl std::error::Error for EngineStalled {}
+
     pub fn shell_present() -> bool { true }
     pub fn not_run_without_shell(_name: &str) -> bool { false }
 }
@@ -509,6 +798,9 @@ pub mod everything {
     pub fn available() -> bool { false }
     pub fn folder_sizes(_dirs: &[PathBuf]) -> HashMap<PathBuf, u64> { HashMap::new() }
     pub fn forget(_parent: &Path) {}
+    /// Searches Everything for `pattern`, as on Windows: Everything does not run on Linux, so no hits (the app falls
+    /// back to its own index, as it does when Everything is absent there).
+    pub fn search(_pattern: &str, _dirs_only: bool, _max: usize) -> Vec<(PathBuf, bool)> { Vec::new() }
 }
 
 pub mod explorer_catch {
@@ -540,6 +832,22 @@ pub mod folder_custom {
     pub fn folder_icon_info(_dir: &Path) -> Option<FolderIcon> { None }
     pub fn pick_icon(_owner: isize, _file: &str, _index: i32) -> Option<(String, i32)> { None }
     pub fn set_folder_icon(_dir: &Path, _icon: Option<(&str, i32)>) -> anyhow::Result<()> { Ok(()) }
+
+    /// Whether `icon` sits on another computer than `from` (a `//server/share/...` path whose server/share is not the
+    /// folder's own), as on Windows: an icon there would make the reader sign in to that host merely for looking at the
+    /// folder, so it is told apart. A plain local path is never on another computer.
+    pub fn icon_on_another_computer(icon: &Path, from: Option<&Path>) -> bool {
+        fn remote_root(p: &Path) -> Option<String> {
+            let s = p.to_string_lossy().replace('\\', "/");
+            let rest = s.strip_prefix("//")?;
+            let mut parts = rest.split('/').filter(|p| !p.is_empty());
+            Some(format!("//{}/{}", parts.next()?, parts.next()?))
+        }
+        match remote_root(icon) {
+            None => false,
+            Some(root) => root.is_empty() || from.and_then(remote_root).is_none_or(|own| own != root),
+        }
+    }
 }
 
 pub mod ftp {
@@ -565,8 +873,11 @@ pub mod ftp {
 }
 
 pub mod glass {
+    /// How many lenses a window can have at once (slots 0 to 7).
+    pub const MAX_LENSES: usize = 8;
+
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-    pub enum CaptureMode { #[default] Off, Affinity, Legacy }
+    pub enum CaptureMode { #[default] Off, Session, Affinity, Legacy }
     #[derive(Debug, Clone, PartialEq, Eq, Default)]
     pub enum GlassState { #[default] Off, Starting, Running, Failed(String) }
     #[derive(Debug, Clone, Copy, PartialEq)]
@@ -579,9 +890,111 @@ pub mod glass {
     impl LookParams {
         pub const DEFAULT: Self = Self { frost: 0.0, tint: 0.0, refraction: 0.0, saturation: 1.0 };
     }
+    /// A soft drop shadow drawn outside a glass shape, as on Windows (CSS px lengths). Nothing draws it here.
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    pub struct Shadow {
+        pub opacity: f32,
+        pub dy: f32,
+        pub blur: f32,
+    }
+
+    impl Shadow {
+        /// The dock's shadow: black at 26 % at the outline, moved 4 px down, gone 22 px from the outline.
+        pub const SOFT: Shadow = Shadow { opacity: 0.26, dy: 4.0, blur: 22.0 };
+
+        /// The same with numbers that cannot hurt; `None` for one that would draw nothing.
+        pub fn sanitized(self) -> Option<Shadow> {
+            let ok = self.opacity.is_finite() && self.dy.is_finite() && self.blur.is_finite();
+            (ok && self.opacity > 0.0 && self.blur > 0.0).then_some(Shadow { opacity: self.opacity.min(1.0), ..self })
+        }
+    }
+
+    /// What a window's glass looks like beyond the theme, as on Windows: how it is cut (`shape`, `radius_px`,
+    /// `cut_corners`) and which tint (`dark`). Nothing draws it here; the fields are the caller's to build and read.
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    pub struct GlassOptions {
+        pub dark: bool,
+        pub radius_px: Option<f32>,
+        pub cut_corners: bool,
+        pub shape: Option<[f32; 4]>,
+        pub shadow: Option<Shadow>,
+    }
+
+    impl GlassOptions {
+        /// An ordinary window: exactly what `attach(hwnd, dark)` does.
+        pub const fn window(dark: bool) -> GlassOptions {
+            GlassOptions { dark, radius_px: None, cut_corners: false, shape: None, shadow: None }
+        }
+
+        /// The same options with a radius that cannot hurt: a non-number radius is "the system's", a negative one a
+        /// square corner, a shape that is not a number an empty one.
+        pub fn sanitized(self) -> GlassOptions {
+            let radius_px = match self.radius_px {
+                Some(r) if !r.is_finite() => None,
+                Some(r) => Some(r.max(0.0)),
+                None => None,
+            };
+            let shape = self.shape.map(|s| if s.iter().all(|v| v.is_finite()) { [s[0], s[1], s[2].max(0.0), s[3].max(0.0)] } else { [0.0; 4] });
+            let shadow = self.shadow.and_then(Shadow::sanitized);
+            GlassOptions { radius_px, shape, shadow, ..self }
+        }
+    }
+
+    /// Per-frame shader modifiers for a glass window, as on Windows: per-edge rim intensity and an optional clip.
+    /// Nothing draws it here; the fields are the caller's to set and compare.
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    pub struct GlassEffects {
+        pub rim_edges: [f32; 4],
+        pub clip_rect: Option<[f32; 4]>,
+        pub opacity: f32,
+        pub acrylic: f32,
+        pub blur_under: f32,
+        pub blur_under_dark: f32,
+    }
+
+    impl Default for GlassEffects {
+        fn default() -> Self {
+            Self { rim_edges: [1.0; 4], clip_rect: None, opacity: 1.0, acrylic: 0.0, blur_under: 0.0, blur_under_dark: 0.0 }
+        }
+    }
+
+    impl GlassEffects {
+        pub fn sanitized(self) -> Self {
+            let rim_edges = self.rim_edges.map(|v| if v.is_finite() { v.clamp(0.0, 1.0) } else { 1.0 });
+            let clip_rect = self.clip_rect.filter(|c| c.iter().all(|v| v.is_finite())).map(|c| [c[0].max(0.0), c[1].max(0.0), c[2].max(0.0), c[3].max(0.0)]);
+            let opacity = if self.opacity.is_finite() { self.opacity.clamp(0.0, 1.0) } else { 1.0 };
+            let acrylic = if self.acrylic.is_finite() { self.acrylic.clamp(0.0, 1.0) } else { 0.0 };
+            let blur_under = if self.blur_under.is_finite() { self.blur_under.clamp(0.0, 1.0) } else { 0.0 };
+            let blur_under_dark = if blur_under > 0.0 && self.blur_under_dark.is_finite() { self.blur_under_dark.clamp(0.0, 1.0) } else { 0.0 };
+            Self { rim_edges, clip_rect, opacity, acrylic, blur_under, blur_under_dark }
+        }
+    }
+
+    /// A lens: a piece of clear glass on a window's glass (the selection pill of a list), as on Windows. All
+    /// coordinates are device px relative to the window's client area. Nothing draws it here.
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    pub struct LensSpec {
+        pub key: u64,
+        pub rect: [f32; 4],
+        pub clip: [f32; 4],
+        pub radius: f32,
+    }
+
     pub fn capture_mode() -> CaptureMode { CaptureMode::Off }
     pub fn state(_hwnd: isize) -> GlassState { GlassState::Off }
+    // The glass engine does not run on Linux: attaching never starts, and every setter below is a no-op, so callers
+    // keep their fallback (Mica-like) drawing exactly as they do for a failed engine on Windows.
     pub fn attach(_hwnd: isize, _dark: bool) -> bool { false }
+    pub fn attach_with(_hwnd: isize, _opts: GlassOptions) -> bool { false }
+    pub fn set_options(_hwnd: isize, _opts: GlassOptions) {}
+    pub fn set_effects(_hwnd: isize, _effects: GlassEffects) {}
+    pub fn set_lens(_hwnd: isize, _slot: u8, _lens: Option<LensSpec>, _animate: bool) {}
+    pub fn set_rim_cap(_hwnd: isize, _cap: Option<f32>) {}
+    pub fn set_tint_opacity_override(_opacity: Option<f32>) {}
+    pub fn exclude_from_capture(_hwnd: isize, _on: bool) {}
+    pub fn lift_leftover_exclusion(_hwnd: isize) {}
+    pub fn backdrop_luma(_hwnd: isize) -> Option<f32> { None }
+    pub fn present_seq(_hwnd: isize) -> u64 { 0 }
     pub fn detach(_hwnd: isize) {}
     pub fn set_dark(_hwnd: isize, _dark: bool) {}
     pub fn set_look(_look: LookParams) {}
@@ -605,6 +1018,10 @@ pub mod hotkey {
     impl std::error::Error for HotkeyError {}
     pub fn set_handler(_f: impl Fn() + Send + 'static) {}
     pub fn set(_keys: Option<&str>) -> Result<(), HotkeyError> { Ok(()) }
+    // The second hotkey (the USB stop/resume shortcut), as on Windows: there is no global-press thread here, so the
+    // handler is accepted and forgotten and registering always answers Ok, which keeps the caller's "held" state simple.
+    pub fn set_second_handler(_f: impl Fn() + Send + 'static) {}
+    pub fn set_second(_keys: Option<&str>) -> Result<(), HotkeyError> { Ok(()) }
 }
 
 pub mod indexer {
@@ -621,6 +1038,21 @@ pub mod indexer {
     pub fn search(_query: &str, _under: &Path, _include_hidden: bool, _max: usize) -> Option<Vec<PathBuf>> { None }
     pub fn search_ranked(_query: &str, _under: &Path, _include_hidden: bool, _max: usize, _rank: &(dyn Fn(&str) -> Option<i32> + Sync)) -> Option<Vec<(i32, PathBuf)>> { None }
     pub fn release_drive(_letter: char) -> usize { 0 }
+    /// Entries listed so far by each running build, as on Windows: no build runs here, so the settings' status line
+    /// shows no count, as it does for a finished build there.
+    pub fn entries_so_far() -> Vec<(PathBuf, usize)> { Vec::new() }
+    /// [`search_ranked`] with folder flags and optional folder-only filtering, as on Windows: `None` while no index
+    /// is ready, which is always here, so callers fall back to their other search.
+    pub fn search_ranked_entries(
+        _pattern: &str,
+        _under: &Path,
+        _include_hidden: bool,
+        _dirs_only: bool,
+        _max: usize,
+        _rank: &(dyn Fn(&str) -> Option<i32> + Sync),
+    ) -> Option<Vec<(i32, PathBuf, bool)>> {
+        None
+    }
 }
 
 pub mod inputlang {
@@ -761,6 +1193,39 @@ pub mod network {
         assert_eq!(wifi_rate("Connected to x\n\trx bitrate: 150.0 MBit/s\n\ttx bitrate: 135.0 MBit/s MCS 6\n"), Some(135));
         assert_eq!(wifi_rate("Not connected.\n"), None);
     }
+    /// Where a folder that the network refused for lack of a sign-in can be signed in to, as on Windows.
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    pub enum SignInPlace {
+        /// `Z:`: the drive's remembered connection is made again, asking for the name and password.
+        Drive(char),
+        /// `\\server\share`: a connection to the share, asking for the name and password.
+        Share(String),
+    }
+
+    /// The share a UNC-like path (`//server/share/...`) is in, or the letter of a drive path (`Z:...`), as on
+    /// Windows: network sign-in itself is not done on Linux (see [`sign_in`]), but the place a refused folder is in
+    /// is still named the same way.
+    pub fn sign_in_place(path: &Path) -> Option<SignInPlace> {
+        let s = path.to_string_lossy().replace('\\', "/");
+        if let Some(rest) = s.strip_prefix("//") {
+            let mut parts = rest.split('/').filter(|p| !p.is_empty());
+            let (server, share) = (parts.next()?, parts.next()?);
+            if server == "?" || server == "." {
+                return None;
+            }
+            return Some(SignInPlace::Share(format!("//{server}/{share}")));
+        }
+        let b = s.as_bytes();
+        (b.len() >= 2 && b[0].is_ascii_alphabetic() && b[1] == b':').then(|| SignInPlace::Drive(b[0].to_ascii_uppercase() as char))
+    }
+
+    /// Whether the folder at `path` should ask for a sign-in after an error, as on Windows: false here, because there
+    /// is no Windows network sign-in window to ask with (see [`sign_in`]).
+    pub fn sign_in_wanted(_path: &Path, _text: &str) -> bool { false }
+
+    /// Windows' own sign-in window for `place`, as on Windows: not available on Linux, so never connected.
+    pub fn sign_in(_place: &SignInPlace) -> bool { false }
+
     pub fn network_shortcuts() -> Vec<(String, PathBuf)> { Vec::new() }
     pub fn map_drive_dialog(_owner: isize) {}
     pub fn disconnect_drive_dialog(_owner: isize) {}
@@ -823,20 +1288,36 @@ pub mod preview_host {
     pub fn is_playable(_path: &Path) -> bool { false }
     pub fn mf_decodes(_codec: &str) -> bool { false }
     pub fn begin_show(_hwnd: isize) -> u64 { 0 }
-    pub fn show_gen(_epoch: u64, _hwnd: isize, _path: &Path, _rect: [i32; 4], _colors: &Colors) -> bool { false }
-    pub fn reposition(_rect: [i32; 4]) {}
+    pub fn show_gen(_epoch: u64, _hwnd: isize, _path: &Path, _rect: Rect, _colors: &Colors) -> bool { false }
+    pub fn reposition(_rect: Rect) {}
     pub fn hide() {}
     pub fn release_paths(_paths: &[std::path::PathBuf], _limit: std::time::Duration) -> bool { true }
     pub fn detach_for_hide() {}
     pub fn detach_from(_hwnd: isize) {}
     pub fn set_media_events(_cb: impl Fn(MediaEvent) + Send + 'static) {}
-    pub fn media_play(_hwnd: isize, _path: &Path, _rect: Option<[i32; 4]>) {}
-    pub fn media_play_from(_hwnd: isize, _path: &Path, _rect: Option<[i32; 4]>, _from: Option<f64>) {}
+    pub fn media_play(_hwnd: isize, _path: &Path, _rect: Option<Rect>) {}
+    pub fn media_play_from(_hwnd: isize, _path: &Path, _rect: Option<Rect>, _from: Option<f64>) {}
     pub fn media_pause() {}
     pub fn media_toggle() -> Option<bool> { None }
     pub fn media_seek(_fraction: f64) {}
-    pub fn media_reposition(_rect: [i32; 4]) {}
+    pub fn media_reposition(_rect: Rect) {}
     pub fn media_state() -> Option<MediaState> { None }
+
+    /// A rectangle in screen pixels (left, top, right, bottom exclusive), mirroring Windows' `RECT` field for field:
+    /// the holes a tooltip cuts in the hosted preview are given in this shape, as they are there.
+    #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+    pub struct Rect {
+        pub left: i32,
+        pub top: i32,
+        pub right: i32,
+        pub bottom: i32,
+    }
+
+    // No preview host window is made on Linux: `host_exists` is always false (so a caller does not start the preview
+    // thread for a tooltip), and sound and holes have nothing to act on.
+    pub fn host_exists() -> bool { false }
+    pub fn media_set_sound(_volume: f32, _muted: bool) {}
+    pub fn set_holes(_holes: Vec<Rect>) {}
 }
 
 pub mod propcols {
@@ -845,6 +1326,9 @@ pub mod propcols {
     use std::sync::atomic::AtomicBool;
     use std::time::Duration;
     use rf_core::propcols::{PropCell, PropKind};
+
+    /// The folder comment column's name, as on Windows.
+    pub const COMMENT: &str = "System.Comment";
 
     #[derive(Debug, Clone)]
     pub struct PropInfo {
@@ -1097,6 +1581,9 @@ pub mod shell_switch {
     pub fn is_on(_guard: &Path) -> bool { false }
     pub fn set(_guard: &Path, _on: bool) -> anyhow::Result<()> { Ok(()) }
     pub fn guard_next_to(_exe: &Path) -> Option<PathBuf> { None }
+    /// Whether `ShellAppRuntime.exe` exists on this Windows installation, as on Windows: there is no such runtime on
+    /// Linux, so false (the shell prompt then reads as on a Windows without it).
+    pub fn has_shell_app_runtime() -> bool { false }
 }
 
 pub mod shell_window {
@@ -1141,12 +1628,12 @@ pub mod shellfolder {
 pub mod shellhost {
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub enum ShellMode {
-        Explorer,
+        Beside,
         Shell,
     }
     pub mod mode {
         use super::ShellMode;
-        pub fn detect() -> ShellMode { ShellMode::Explorer }
+        pub fn detect() -> ShellMode { ShellMode::Beside }
     }
     pub mod ready {
         pub const VAR: &str = "RUSTYFILES_SHELL_READY_EVENT";
@@ -1249,9 +1736,29 @@ pub mod syncroots {
         pub id: String,
         pub name: String,
         pub path: PathBuf,
+        /// The provider's part of the id ("ProtonDrive", "OneDrive"), as on Windows.
+        pub provider: String,
+        /// The CLSID of the root's registered navigation-pane item, as on Windows: always `None` here (no such
+        /// registration exists on Linux), kept so the fields line up.
+        pub namespace: Option<String>,
+    }
+    impl SyncRoot {
+        /// The shell's name of the root's navigation-pane item ("::{CLSID}"), as on Windows: `None` here, as above.
+        pub fn shell_item(&self) -> Option<String> {
+            self.namespace.as_ref().map(|c| format!("::{c}"))
+        }
     }
     pub fn list() -> Vec<SyncRoot> { Vec::new() }
     pub fn pinned_folders() -> Vec<SyncRoot> { Vec::new() }
+
+    /// The pinned folders that are not the navigation-pane item of one of `roots`, as on Windows: the same rule,
+    /// though no root carries a namespace here, so in practice everything pinned is kept.
+    pub fn without_root_items(pinned: Vec<SyncRoot>, roots: &[SyncRoot]) -> Vec<SyncRoot> {
+        let is_root_item = |p: &SyncRoot| {
+            p.namespace.as_deref().is_some_and(|c| roots.iter().any(|r| r.namespace.as_deref().is_some_and(|n| n.eq_ignore_ascii_case(c))))
+        };
+        pinned.into_iter().filter(|p| !is_root_item(p)).collect()
+    }
 }
 
 pub mod sysparams {
@@ -1262,7 +1769,17 @@ pub mod sysparams {
 
 pub mod sysstatus {}
 pub mod taskbar_autohide {}
-pub mod taskbar_hide {}
+pub mod taskbar_hide {
+    /// Why the taskbar could not be hidden, as on Windows. Nothing hides a
+    /// taskbar on Linux, so no fault is ever raised.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum Fault {
+        GuardMissing,
+        GuardNotConfirmed,
+        GuardLost,
+        RecordNotSaved,
+    }
+}
 
 pub mod taskbar_progress {
     #[derive(Debug, Clone, Copy, PartialEq)]
@@ -1270,7 +1787,82 @@ pub mod taskbar_progress {
     pub fn set(_hwnd: isize, _state: State) {}
 }
 
-pub mod tasklist {}
+pub mod tasklist {
+    use std::path::PathBuf;
+
+    /// What a window tells the taskbar to start for it, as on Windows: kept so `Task::relaunch` has the same shape
+    /// (a program, its arguments, an optional display name and icon resource).
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    pub struct Relaunch {
+        pub program: PathBuf,
+        pub args: String,
+        pub name: Option<String>,
+        pub icon: Option<(PathBuf, i32)>,
+    }
+
+    /// One taskbar button's window, as on Windows. No window list is read here (see [`tasks`]), so a `Task` is only
+    /// ever built by callers' own tests.
+    #[derive(Clone, Debug)]
+    pub struct Task {
+        pub hwnd: isize,
+        pub title: String,
+        pub pid: u32,
+        pub exe: Option<PathBuf>,
+        pub app_id: Option<String>,
+        pub minimized: bool,
+        pub relaunch: Option<Relaunch>,
+    }
+
+    impl Task {
+        /// What a taskbar groups by: the app id, else the program path (case-insensitive), else the pid.
+        pub fn group(&self) -> String {
+            match (&self.app_id, &self.exe) {
+                (Some(id), _) => id.to_lowercase(),
+                (None, Some(exe)) => exe.to_string_lossy().to_lowercase(),
+                (None, None) => format!("pid:{}", self.pid),
+            }
+        }
+    }
+
+    /// Tasks grouped like taskbar buttons: (group key, its windows), in order of first appearance.
+    pub fn grouped(tasks: Vec<Task>) -> Vec<(String, Vec<Task>)> {
+        let mut groups: Vec<(String, Vec<Task>)> = Vec::new();
+        for t in tasks {
+            let k = t.group();
+            match groups.iter_mut().find(|g| g.0 == k) {
+                Some(g) => g.1.push(t),
+                None => groups.push((k, vec![t])),
+            }
+        }
+        groups
+    }
+
+    /// The current task windows, as on Windows: desktop windows are not enumerated here, so the list is empty.
+    pub fn tasks() -> Vec<Task> { Vec::new() }
+
+    /// The processes that show a task window and run `exe`, as on Windows: none, for the same reason as [`tasks`].
+    pub fn processes_with_task_windows(_exe: &std::path::Path) -> Vec<u32> { Vec::new() }
+
+    /// The full path of the program a process runs, as on Windows: `/proc/<pid>/exe` here, which the kernel answers
+    /// for our own processes and says `None` for others it will not name.
+    pub fn process_exe_path(pid: u32) -> Option<PathBuf> {
+        std::fs::read_link(format!("/proc/{pid}/exe")).ok()
+    }
+
+    /// What changed among the task windows (coalesced over a frame), as on Windows.
+    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+    pub struct Changes {
+        pub list: bool,
+        pub titles: bool,
+        pub active: bool,
+    }
+
+    /// Watches the task windows; drop to stop, as on Windows. No window events exist to watch here, so a watch
+    /// holds nothing and never calls back.
+    pub struct TaskWatch;
+
+    pub fn watch(_on_change: impl Fn(Changes) + Send + 'static) -> anyhow::Result<TaskWatch> { Ok(TaskWatch) }
+}
 pub mod toasts {}
 
 pub mod tray {
@@ -1332,7 +1924,55 @@ pub mod vfiles {
     pub fn keep_dropped(paths: Vec<PathBuf>) -> Vec<PathBuf> { paths }
 }
 
-pub mod weather {}
+pub mod weather {
+    /// The condition families the WMO codes fall into, as on Windows: the same mapping, so the dock's weather
+    /// picture picks the same glyph for a code on either system.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum Condition {
+        Clear,
+        MainlyClear,
+        PartlyCloudy,
+        Overcast,
+        Fog,
+        Drizzle,
+        Rain,
+        FreezingRain,
+        RainShowers,
+        Snow,
+        SnowGrains,
+        SnowShowers,
+        Thunderstorm,
+        ThunderstormHail,
+        Unknown,
+    }
+
+    /// WMO weather interpretation codes, as Open-Meteo documents them.
+    pub fn condition(code: u8) -> Condition {
+        match code {
+            0 => Condition::Clear,
+            1 => Condition::MainlyClear,
+            2 => Condition::PartlyCloudy,
+            3 => Condition::Overcast,
+            45 | 48 => Condition::Fog,
+            51 | 53 | 55 => Condition::Drizzle,
+            56 | 57 | 66 | 67 => Condition::FreezingRain,
+            61 | 63 | 65 => Condition::Rain,
+            71 | 73 | 75 => Condition::Snow,
+            77 => Condition::SnowGrains,
+            80..=82 => Condition::RainShowers,
+            85 | 86 => Condition::SnowShowers,
+            95 => Condition::Thunderstorm,
+            96 | 99 => Condition::ThunderstormHail,
+            _ => Condition::Unknown,
+        }
+    }
+
+    /// GET of an `https://` URL with a body of at most `max_body` bytes, as on Windows (WinHTTP there): not done
+    /// here yet, so an error, which the dock's weather and calendar feeds already treat as "no answer this round".
+    pub fn http_get_limited(_url: &str, _timeout_ms: u32, _max_body: usize) -> anyhow::Result<String> {
+        anyhow::bail!("network fetch is not implemented on Linux yet")
+    }
+}
 
 pub mod weather_location {
     pub fn windows_permission_cached() -> bool { false }
@@ -1572,6 +2212,31 @@ pub mod convert {
         out
     }
 
+    /// Converts a batch with the caller's own per-file conversion, as on Windows' `pictures_with`: one file after
+    /// another on this thread (the caller's is a background one), `progress(done, total, name)` as each file ends,
+    /// and `cancel` stops the files not yet begun. The outcomes are in the order of `sources`; a file that was not
+    /// begun is not among them, and a converter that panics ends only its file.
+    pub fn pictures_with(
+        sources: &[PathBuf],
+        cancel: &AtomicBool,
+        progress: &(dyn Fn(u32, u32, &str) + Sync),
+        convert: &(dyn Fn(&Path) -> anyhow::Result<PathBuf> + Sync + std::panic::RefUnwindSafe),
+    ) -> Vec<Outcome> {
+        let total = sources.len() as u32;
+        let mut out = Vec::with_capacity(sources.len());
+        for (i, source) in sources.iter().enumerate() {
+            if cancel.load(Ordering::Relaxed) {
+                break;
+            }
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| convert(source)))
+                .unwrap_or_else(|_| Err(anyhow::anyhow!("the file could not be read as a picture")));
+            let name = source.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            progress(i as u32 + 1, total, &name);
+            out.push(Outcome { source: source.clone(), result });
+        }
+        out
+    }
+
     #[cfg(test)]
     mod tests {
         use std::path::{Path, PathBuf};
@@ -1759,6 +2424,21 @@ pub mod convert_documents {
 }
 
 pub mod convert_video {
+    /// What the conversion work tells its caller, as on Windows (Media Foundation there): the same two calls, so a
+    /// reporter's protocol lines are the same on either system.
+    pub trait Reporter {
+        /// How far the work is (0 to 1). `false` asks the work to stop.
+        fn progress(&mut self, done: f64) -> bool;
+        /// Something that did not stop the work but the user should know (a sound that could not be taken along).
+        fn note(&mut self, _what: &str) {}
+    }
+
+    /// Does `job` (reads `job.source`, writes `job.dest`), as on Windows: video conversion is not implemented on
+    /// Linux yet, so an error the helper reports as a failed conversion, never a half-written file taken as done.
+    pub fn run(_job: &rf_convert::VideoJob, _rep: &mut dyn Reporter) -> anyhow::Result<()> {
+        anyhow::bail!("video conversion is not implemented on Linux yet")
+    }
+
     pub fn encoders() -> rf_convert::Encoders { rf_convert::Encoders::default() }
     pub fn encoders_cached() -> rf_convert::Encoders { rf_convert::Encoders::default() }
     pub fn default_options() -> rf_convert::VideoOptions { rf_convert::VideoOptions::default() }
@@ -1842,5 +2522,162 @@ pub mod sftp {
     pub fn trust(_target: &str, _fingerprint: &str) -> std::io::Result<()> { Ok(()) }
     pub fn list(_url: &str) -> std::io::Result<Vec<rf_core::Entry>> {
         Err(std::io::Error::new(std::io::ErrorKind::Unsupported, "SFTP is not implemented on Linux yet"))
+    }
+}
+
+pub mod cursor_blur {
+    /// The helper's argument: `rustyfiles --cursor-blur`, as on Windows.
+    pub const ARG: &str = "--cursor-blur";
+
+    /// At most this many copies a frame, however long the trail (the cost ceiling of one frame).
+    pub const MAX_COPIES: usize = 100;
+    /// The trail's box is at most this wide and high.
+    pub const MAX_BOX: i32 = 1024;
+    /// The trail follows at most this many milliseconds of the pointer's path, and at least [`MIN_LENGTH`].
+    pub const MAX_LENGTH: u8 = 150;
+    pub const MIN_LENGTH: u8 = 10;
+
+    /// What the user set in Settings, sent on stdin as one line (`opacity=50 length=10 minspeed=29`, see
+    /// [`Params::line`]), as on Windows. The fields are the settings page's to read back as defaults.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub struct Params {
+        pub opacity: u8,
+        pub length: u8,
+        pub min_speed: u8,
+        pub hide: bool,
+        pub hide_speed: u8,
+        pub blur: bool,
+        pub shake: bool,
+    }
+
+    impl Default for Params {
+        /// The defaults the mod's look picked: 50 %, 25 ms, about 29 cm/s, the real pointer hidden above 30 cm/s.
+        fn default() -> Self {
+            Params { opacity: 50, length: 25, min_speed: 29, hide: true, hide_speed: 30, blur: true, shake: false }
+        }
+    }
+
+    impl Params {
+        /// The line the parent writes on the helper's stdin (without the newline).
+        pub fn line(&self) -> String {
+            format!(
+                "opacity={} length={} minspeed={} hide={} hidespeed={} blur={} shake={}",
+                self.opacity,
+                self.length,
+                self.min_speed,
+                u8::from(self.hide),
+                self.hide_speed,
+                u8::from(self.blur),
+                u8::from(self.shake)
+            )
+        }
+
+        /// The settings of one stdin line, on top of `base`: words that are not `key=number` of a known key are
+        /// ignored and numbers out of range are clamped, as on Windows.
+        pub fn parse(line: &str, base: Params) -> Params {
+            let mut p = base;
+            for word in line.split_whitespace() {
+                let Some((key, value)) = word.split_once('=') else { continue };
+                let Ok(n) = value.trim().parse::<u32>() else { continue };
+                let n = n.min(255) as u8;
+                match key {
+                    "opacity" => p.opacity = n.min(100),
+                    "length" => p.length = n.clamp(MIN_LENGTH, MAX_LENGTH),
+                    "minspeed" => p.min_speed = n.min(200),
+                    "hide" => p.hide = n != 0,
+                    "hidespeed" => p.hide_speed = n.clamp(10, 120),
+                    "blur" => p.blur = n != 0,
+                    "shake" => p.shake = n != 0,
+                    _ => {}
+                }
+            }
+            p
+        }
+    }
+
+    /// Runs the helper process (`rustyfiles --cursor-blur`), returning its exit code: the pointer trail is not
+    /// drawn on Linux yet, so the helper ends at once with 0 (the parent's supervisor then simply has nothing to
+    /// feed, as it does after a helper that ends cleanly).
+    pub fn helper_main() -> i32 { 0 }
+
+    /// Puts the user's pointers back if a helper hid them, as on Windows: no helper here ever hides one, so nothing
+    /// to put back.
+    pub fn restore_if_hidden() {}
+}
+
+pub mod openwith {
+    use std::path::PathBuf;
+
+    /// One app offered for a file type, as on Windows: the name its menu row shows, where its icon lives, its icon
+    /// index, and its icon when one was read. No handler is read here (see [`handlers`]), so an `App` is only ever
+    /// built by callers' own code.
+    #[derive(Clone)]
+    pub struct App {
+        pub name: String,
+        pub icon_location: String,
+        pub icon_index: i32,
+        pub icon: Option<crate::ctxmenu::ShellIcon>,
+    }
+
+    /// The apps offered for `ext` (".glb"), as on Windows (from the shell's associations there): none here, there is
+    /// no such association store on Linux yet, so the menu offers only the user's own programs and the chooser.
+    pub fn handlers(_ext: &str) -> Vec<App> { Vec::new() }
+
+    /// The extension (".glb") "Open with" lists apps for: the items' own, when they all have the same one, as on
+    /// Windows. `None` for a folder's background or mixed types.
+    pub fn ext_for_items(items: &[PathBuf]) -> Option<String> {
+        let ext = |p: &std::path::Path| p.extension().map(|e| format!(".{}", e.to_string_lossy().to_lowercase()));
+        let first = ext(items.first()?)?;
+        items.iter().all(|p| ext(p).as_ref() == Some(&first)).then_some(first)
+    }
+
+    /// Opens `items` with the handler named `name` for `ext`, as on Windows: not done on Linux yet, so an error the
+    /// caller logs, never a silent success.
+    pub fn invoke(_ext: &str, _name: &str, _items: &[PathBuf]) -> anyhow::Result<()> {
+        anyhow::bail!("open with is not implemented on Linux yet")
+    }
+}
+
+pub mod picker_uia {
+    /// Commands sent from a UIA client back to the picker window, as on Windows.
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub enum PickerUiaCmd {
+        SetName(String),
+        Accept,
+        Cancel,
+    }
+
+    /// Static labels and initial state placed over UIA, as on Windows.
+    #[derive(Debug, Clone)]
+    pub struct PickerUiaConfig {
+        pub title: String,
+        pub edit_label: String,
+        pub ok_label: String,
+        pub cancel_label: String,
+        pub initial_name: String,
+    }
+
+    /// The parts of the picker a UIA client sees, for [`PickerUiaHandle::set_bounds`].
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub enum PickerPart {
+        Name,
+        Accept,
+        Cancel,
+    }
+
+    /// The handle of an attached provider: there is no UIA on Linux, so [`attach`] never makes one; the type is
+    /// kept (with the two setters the picker calls) so the picker's `Option<Rc<...>>` and its canvas probes line
+    /// up, and a settled handle would simply record nothing.
+    pub struct PickerUiaHandle;
+
+    impl PickerUiaHandle {
+        pub fn set_name(&self, _name: &str) {}
+        pub fn set_bounds(&self, _part: PickerPart, _rect: (i32, i32, i32, i32)) {}
+    }
+
+    /// Attaches a UIA provider to the picker window, as on Windows: `None` here, which the picker already handles
+    /// as "no automation client", exactly like a window the provider could not attach to there.
+    pub fn attach(_hwnd: isize, _cfg: PickerUiaConfig, _on_cmd: impl Fn(PickerUiaCmd) + Send + Sync + 'static) -> Option<PickerUiaHandle> {
+        None
     }
 }

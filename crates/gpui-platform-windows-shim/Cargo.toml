@@ -1,0 +1,15 @@
+[package]
+name = "gpui-platform-windows-shim"
+version = "0.3.0"
+edition = "2024"
+publish = false
+
+[lib]
+name = "gpui_platform_windows"
+path = "src/lib.rs"
+
+# The real gpui_platform_windows is a Windows-only crate in the rf-gpui fork.
+# This shim exists so the same call sites compile on Linux (issue 2): its two
+# surfaces the app uses (drag hints, hybrid renderer) become no-ops there.
+# It is deliberately not a workspace member.
+[workspace]

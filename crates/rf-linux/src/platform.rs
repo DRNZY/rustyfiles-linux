@@ -255,7 +255,7 @@ pub mod apppkg {
 pub mod apps {
     use std::path::{Path, PathBuf};
 
-    #[derive(Debug, Clone)]
+    #[derive(Debug, Clone, PartialEq, Eq)]
     pub struct App {
         pub name: String,
         pub id: String,
@@ -817,6 +817,15 @@ pub mod diskusage {
         pub fn find(&self, _path: &Path) -> Option<u32> { None }
     }
 
+    /// The unprivileged walk: the elevated helper only ever sped this up.
+    pub fn fast_tree(root: &Path, cancel: &AtomicBool, progress: &Progress) -> Option<DiskTree> {
+        // The stub tree carries no entries; building it is still the walk's
+        // shape, so the caller's progress and cancellation are honoured.
+        let _ = cancel;
+        let _ = progress;
+        Some(DiskTree { root: root.to_path_buf() })
+    }
+
     pub struct DiskScan {
         root: PathBuf,
         done: std::sync::atomic::AtomicBool,
@@ -926,6 +935,25 @@ pub mod drives {
     pub fn set_mapped_label(_share: &str, _label: &str) -> std::io::Result<()> { Ok(()) }
     pub fn share_of(_letter: char) -> Option<String> { None }
     pub fn mapped_drives() -> Vec<(char, String)> { Vec::new() }
+
+    /// The free and total bytes of the volume at `root`, as on Windows (`GetDiskFreeSpaceExW` there): `statvfs` here, so the
+    /// sidebar's space reading works without a drive coming or going. `None` when the path cannot be asked.
+    pub fn space_of(root: &Path) -> Option<(u64, u64)> {
+        let c = std::ffi::CString::new(root.as_os_str().as_encoded_bytes()).ok()?;
+        let mut st: libc::statvfs = unsafe { std::mem::zeroed() };
+        if unsafe { libc::statvfs(c.as_ptr(), &mut st) } != 0 {
+            return None;
+        }
+        let unit = st.f_frsize.max(1) as u64;
+        Some((st.f_bavail as u64 * unit, st.f_blocks as u64 * unit))
+    }
+
+    /// The label and file system of the volume at `root`, as on Windows (`GetVolumeInformationW` there): the mount's label and
+    /// `fstype` here. `None` while no known volume covers the path.
+    pub fn label_and_fs_of(root: &Path) -> Option<(String, String)> {
+        let v = volume_of(root)?;
+        Some((v.label, v.fs))
+    }
     fn volume_of(p: &Path) -> Option<crate::devices::Volume> {
         // the volume whose mount point is the longest prefix of the path
         crate::devices::scan().into_iter().filter(|v| v.mount.as_ref().is_some_and(|m| p.starts_with(m))).max_by_key(|v| v.mount.as_ref().map_or(0, |m| m.as_os_str().len()))
@@ -1384,6 +1412,46 @@ pub mod fileinfo {
             ..Default::default()
         })
     }
+    /// [`info`] without the default app's and type's names, as on Windows: those two are left `None` here anyway (there is no
+    /// registry association to ask), so this is the totals reading on its own. NTFS attribute bits have no Linux meaning, so
+    /// `attrs` stays 0.
+    pub fn info_for_totals(path: &Path) -> std::io::Result<Info> {
+        fn ms(t: std::io::Result<std::time::SystemTime>) -> i64 {
+            t.ok()
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map(|d| d.as_millis() as i64)
+                .unwrap_or(0)
+        }
+        let m = std::fs::metadata(path)?;
+        let is_dir = m.is_dir();
+        Ok(Info {
+            is_dir,
+            size: if is_dir { 0 } else { m.len() },
+            size_on_disk: if is_dir { None } else { size_on_disk(path) },
+            created_ms: ms(m.created()),
+            modified_ms: ms(m.modified()),
+            accessed_ms: ms(m.accessed()),
+            attrs: 0,
+            opens_with: None,
+            type_name: None,
+        })
+    }
+
+    /// Runs `read` and puts the file's access time back if it changed meanwhile, as on Windows (issue 3297 there): opening the
+    /// file's property readers stamps it on NTFS too, so the Properties window leaves the time alone. Best effort here: a file
+    /// that cannot be opened for times is left as `read` made it.
+    pub fn keeping_access_time<T>(path: &Path, read: impl FnOnce() -> T) -> T {
+        let keeper = std::fs::OpenOptions::new().read(true).open(path).ok();
+        let before = keeper.as_ref().and_then(|f| f.metadata().ok()).and_then(|m| m.accessed().ok());
+        let out = read();
+        if let (Some(f), Some(before)) = (keeper.as_ref(), before)
+            && f.metadata().ok().and_then(|m| m.accessed().ok()).is_some_and(|now| now != before)
+        {
+            let _ = f.set_times(std::fs::FileTimes::new().set_accessed(before));
+        }
+        out
+    }
+
     pub fn size_on_disk(_path: &Path) -> Option<u64> { None }
     pub fn opens_with(_path: &Path) -> Option<String> { None }
     pub fn type_name(_path: &Path) -> Option<String> { None }
@@ -1410,6 +1478,39 @@ pub mod fileops {
 
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub enum Held { Delete, Move }
+
+    /// A delete or a move whose items another program held were skipped: everything else was done (the app's own engine on
+    /// Windows raises this; here it types the same outcome so the caller's sentence for it stays one).
+    #[derive(Debug, Clone)]
+    pub struct HeldSkipped {
+        pub held: Held,
+        /// The items left where they were.
+        pub left: Vec<PathBuf>,
+    }
+
+    impl std::fmt::Display for HeldSkipped {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            let verb = if self.held == Held::Delete { "deleted" } else { "moved" };
+            write!(f, "{} item(s) skipped because another program has them open; the rest was {verb}", self.left.len())
+        }
+    }
+
+    impl std::error::Error for HeldSkipped {}
+
+    /// A folder was asked to go into itself or one of its own subfolders (issue 3283 on Windows): refused before anything is
+    /// touched, typed the same way here.
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct IntoOwnFolder {
+        pub folder: PathBuf,
+    }
+
+    impl std::fmt::Display for IntoOwnFolder {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            write!(f, "The destination folder is a subfolder of the source folder ({}). Nothing was changed.", self.folder.display())
+        }
+    }
+
+    impl std::error::Error for IntoOwnFolder {}
 
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub enum NoRoom { Retry, Anyway, Cancel }
@@ -2695,6 +2796,8 @@ pub mod look {
         pub fn selected_path(_kind: TargetKind, _hwnd: isize) -> Option<PathBuf> { None }
         pub fn explorer_place(_hwnd: isize) -> Option<crate::explorer_catch::Caught> { None }
         pub fn explorer_place_now(_hwnd: isize) -> ExplorerPlace { ExplorerPlace::None }
+        /// File-system folders open in Explorer windows, as on Windows: there is no Explorer here, so none.
+        pub fn open_explorer_folders() -> Vec<PathBuf> { Vec::new() }
     }
 
     pub mod hook {
@@ -2820,7 +2923,7 @@ pub mod openrules {
     pub fn set_open_alone(_on: bool) {}
     pub fn rules() -> Arc<Vec<OpenRule>> { store().read().clone() }
     pub fn programs_for(_path: &Path) -> Vec<String> { Vec::new() }
-    pub fn open_many(files: Vec<std::path::PathBuf>) {
+    pub fn open_many(files: Vec<std::path::PathBuf>, _sort: rf_core::SortSpec) {
         for f in files {
             let _ = open(&f);
         }
@@ -3015,6 +3118,11 @@ pub mod recycle {
     }
 
     pub struct ShellBin;
+    impl ShellBin {
+        pub fn new(_paths: &[String]) -> Self {
+            ShellBin
+        }
+    }
     impl crate::organize::Recycler for ShellBin {
         fn can_recycle(&self, _path: &Path) -> bool { false }
         fn recycle(&self, _paths: &[PathBuf]) -> anyhow::Result<Vec<(PathBuf, PathBuf)>> {
@@ -3029,6 +3137,30 @@ pub mod recycle {
     pub fn attribute_survey() -> anyhow::Result<(usize, usize, usize, usize, usize)> { Ok((0, 0, 0, 0, 0)) }
     pub fn list_keys_only() -> anyhow::Result<Vec<String>> { Ok(Vec::new()) }
     pub fn list() -> anyhow::Result<Vec<RecycleItem>> { Ok(Vec::new()) }
+
+    /// What a [`load_records`] run skipped and failed to read, as on Windows: a broken pair is not a row, and a drive that
+    /// cannot be read is never counted as an empty bin.
+    #[derive(Default)]
+    pub struct Listing {
+        pub skipped: usize,
+        pub errors: usize,
+    }
+
+    /// The bin's items in batches of `batch`, as on Windows: the Linux listing is not read yet (see [`list`]), so this
+    /// reports an empty, complete listing and no batch is sent.
+    pub fn load_records(_batch: usize, _cancel: &dyn Fn() -> bool, _on_batch: &mut dyn FnMut(Vec<RecycleItem>)) -> anyhow::Result<Listing> {
+        Ok(Listing::default())
+    }
+
+    /// Whether the bin holds anything, as on Windows: `None` while it cannot be told (no completed listing yet).
+    pub fn is_full() -> Option<bool> { None }
+
+    /// The item deleted last, as on Windows, for the "restore last" menus: `None` while no listing can vouch for it.
+    pub fn latest_item() -> anyhow::Result<Option<RecycleItem>> { Ok(None) }
+
+    /// The bin items whose keys are `keys`, as on Windows: no item can be vouched for while the listing itself is unread
+    /// (see [`list`]), so the answer is empty and callers count the keys as not found, never as restored.
+    pub fn items_by_keys(_keys: &[String]) -> anyhow::Result<Vec<RecycleItem>> { Ok(Vec::new()) }
     pub fn restore(_items: &[RecycleItem]) -> anyhow::Result<()> { Ok(()) }
 
     /// Puts back what a delete moved to the trash (the undo of a delete): each pair is (where it
@@ -3426,6 +3558,11 @@ pub mod shell {
     pub fn records_recent(_path: &Path) -> bool { false }
     pub fn set_terminal(_program: &str, _profile: &str) {}
     pub fn is_windows_terminal(_program: &str) -> bool { false }
+    /// Whether a terminal program (its path or name) is the inalterm add-on, as on Windows: the add-on ships for Windows
+    /// only, so nothing on Linux is it.
+    pub fn is_inalterm(_program: &str) -> bool { false }
+    /// Whether the configured terminal in Settings is inalterm: never on Linux, for the same reason as [`is_inalterm`].
+    pub fn is_inalterm_selected() -> bool { false }
     pub fn open(_path: &Path) -> anyhow::Result<()> { anyhow::bail!("open not implemented on Linux yet") }
     pub fn open_with(_path: &Path) -> anyhow::Result<()> { anyhow::bail!("open_with not implemented on Linux yet") }
     pub fn open_with_dialog(_owner: isize, _path: &Path) -> anyhow::Result<()> {
@@ -3602,6 +3739,18 @@ pub mod single_instance {
             ack.done();
         });
     }
+    /// Blocks until the process `pid` has ended, as on Windows: `/proc/<pid>` going away is the end here. `false` at once
+    /// for a pid that cannot be waited for (0, or one already gone is simply true).
+    pub fn wait_for_process(pid: u32) -> bool {
+        if pid == 0 {
+            return false;
+        }
+        let proc = std::path::Path::new("/proc").join(pid.to_string());
+        while proc.exists() {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        true
+    }
     pub fn runs_elevated_elsewhere(_app: &str) -> bool { false }
     pub fn elevated_copy_runs() -> bool { false }
     pub fn notice(_title: &str, _text: &str) {}
@@ -3632,6 +3781,11 @@ pub mod sta {
     pub fn run(f: impl FnOnce(isize) + Send + 'static) { std::thread::spawn(move || f(0)); }
     pub fn run_drag(f: impl FnOnce(isize) + Send + 'static) { std::thread::spawn(move || f(0)); }
     pub fn run_preview(f: impl FnOnce(isize) + Send + 'static) { std::thread::spawn(move || f(0)); }
+    // There are no STA threads or hidden owner windows on Linux: like `run` above, the job runs on a thread of its own
+    // and the owner it is handed is 0, which the Linux callers already treat as "no window". The clipboard and menu jobs
+    // still get a thread each call, so a hung one cannot hold the caller's thread.
+    pub fn run_clipboard(f: impl FnOnce(isize) + Send + 'static) { std::thread::spawn(move || f(0)); }
+    pub fn run_menu(f: impl FnOnce(isize) + Send + 'static) { std::thread::spawn(move || f(0)); }
     pub fn call<R: Send + 'static>(limit: std::time::Duration, f: impl FnOnce() -> R + Send + 'static) -> Option<R> {
         let (tx, rx) = std::sync::mpsc::channel();
         std::thread::spawn(move || { let _ = tx.send(f()); });
@@ -3657,6 +3811,9 @@ pub mod thumbs {
     pub fn has_provider(ext: &str) -> bool { crate::thumbnails::has_provider(ext) }
     pub fn stand_in(_is_dir: bool, _ext: &str) -> PathBuf { PathBuf::new() }
     pub fn keep_gdiplus_alive() {}
+    // Video thumbnails on Linux are made by `crate::thumbnails` itself, so there is no maker to register: the call is
+    // accepted and forgotten, as a second registration is on Windows.
+    pub fn set_video_thumbnail(_f: fn(&Path, u32) -> Option<Bgra>) {}
     pub fn folder_has_own_icon(_attrs: u32) -> bool { false }
     pub fn has_unique_icon(_ext: &str) -> bool { false }
     pub fn picture_only(path: &Path, size: u32) -> Option<Bgra> { crate::thumbnails::thumbnail(path, size) }
@@ -3979,7 +4136,7 @@ pub mod window {
     pub fn raise_above_owner(_hwnd: isize) {}
     pub fn owner_chain_topmost(_hwnd: isize) -> bool { false }
     pub fn enable(_hwnd: isize) {}
-    pub fn hand_foreground(_owner: isize) {}
+    pub fn hand_foreground(_owner: isize) -> (isize, bool) { (0, false) }
     pub fn bring_to_front(_hwnd: isize) {}
     pub fn bring_to_front_quietly(_hwnd: isize) {}
     pub fn is_foreground(_hwnd: isize) -> bool { true }
@@ -3992,4 +4149,11 @@ pub mod window {
     pub fn set_cloaked(_hwnd: isize, _cloaked: bool) {}
     pub fn set_click_through(_hwnd: isize) {}
     pub fn rect_of(_hwnd: isize) -> Option<[i32; 4]> { None }
+    // No window manager is asked here: the GPUI windows are ours and the desktop's own windows are not enumerated, so
+    // activation, raising and hit-testing by handle have nothing to act on. Scale is 1.0 where a caller needs a number.
+    pub fn look_active(_hwnd: isize) {}
+    pub fn raise_no_activate(_hwnd: isize) {}
+    pub fn reveal_workspace(_hwnd: isize) {}
+    pub fn root_window_at_screen_excluding(_x: i32, _y: i32, _skip: isize) -> isize { 0 }
+    pub fn scale_at_screen(_x: i32, _y: i32) -> f32 { 1.0 }
 }

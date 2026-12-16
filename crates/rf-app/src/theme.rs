@@ -1,5 +1,8 @@
-//! rustyfiles palette: Windows 11 Fluent surfaces + SwiftUI-like softness
-//! (rounded corners, gentle fills, calm secondary text).
+//! rustyfiles palette: quiet warm graphite and paper surfaces, one ember accent
+//! (the brand colour of the wordmark) reserved for selection and the primary
+//! action, and file content on a near-opaque ground so the wallpaper behind the
+//! window never competes with the files. Rounded corners are nested (an inner
+//! control's radius is the outer radius minus the padding between them).
 
 use gpui_kit::*;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -137,31 +140,38 @@ impl Palette {
     // selection is a quiet neutral fill plus an accent pill (see `selection_pill`), and the
     // accent is the user's own Windows accent color.
     pub fn light() -> Self {
-        let accent = system_accent().map(|a| a.dark1()).unwrap_or(0x005FB8);
+        // The ember the wordmark wears ("files"), darkened just enough that white
+        // text on it passes 4.5:1 (the brand #FF6A1A alone is 2.9:1). Only the
+        // fallback: a system or chosen accent still wins.
+        let accent = system_accent().map(|a| a.dark1()).unwrap_or(0xC24E0A);
         Self {
             dark: false,
-            window_bg: hexa(0xF3F3F3, 0.30),
-            titlebar_bg: hexa(0xEBEBEB, 0.0),
-            sidebar_bg: hexa(0xFFFFFF, 0.0),
-            content_bg: hexa(0xFFFFFF, 0.50),
+            window_bg: hexa(0xF4F3F1, 0.55),
+            titlebar_bg: hexa(0xEBEAE7, 0.0),
+            // The sidebar is its own material, a step below the window ground, so
+            // it reads as a region instead of the same wash as the titlebar.
+            sidebar_bg: hexa(0xE9E7E3, 0.55),
+            // Files sit on paper, nearly opaque: at half opacity the desktop
+            // picture showed through the list and competed with the names.
+            content_bg: hexa(0xFFFFFF, 0.92),
             address_bg: hexa(0x000000, 0.0),
             toolbar_bg: hexa(0x000000, 0.0),
-            card_bg: hex(0xF9F9F9),
-            bar_bg: hexa(0xF9F9F9, 0.0),
+            card_bg: hex(0xFAF9F7),
+            bar_bg: hexa(0xFAF9F7, 0.0),
             tile_bg: hexa(0xFFFFFF, 0.70),
-            tile_hover: hexa(0xF9F9F9, 0.50),
-            border: hexa(0x000000, 0.07),
-            divider: hexa(0x000000, 0.07),
-            text: hexa(0x000000, 0.90),
-            text_secondary: hexa(0x000000, 0.62),
-            text_tertiary: hexa(0x000000, 0.45),
+            tile_hover: hexa(0xFAF9F7, 0.50),
+            border: hexa(0x171310, 0.08),
+            divider: hexa(0x171310, 0.07),
+            text: hexa(0x171310, 0.90),
+            text_secondary: hexa(0x171310, 0.62),
+            text_tertiary: hexa(0x171310, 0.45),
             accent: hex(accent),
             accent_text: hex(0xFFFFFF),
-            hover: hexa(0x000000, 0.04),
-            pressed: hexa(0x000000, 0.07),
-            selection: hexa(0x000000, 0.06),
+            hover: hexa(0x171310, 0.04),
+            pressed: hexa(0x171310, 0.07),
+            selection: hexa(0x171310, 0.07),
             selection_border: hexa(accent, 0.55),
-            tab_active: hexa(0xFFFFFF, 0.70),
+            tab_active: hexa(0xFFFFFF, 0.88),
             danger: hex(0xC42B1C),
             liquid: false,
         }
@@ -195,36 +205,40 @@ impl Palette {
     }
 
     pub fn dark() -> Self {
-        let accent = system_accent().map(|a| a.light2()).unwrap_or(0x60CDFF);
+        // The light ember of the wordmark, for dark grounds where the deep
+        // ember would vanish; dark text on it stays well past 4.5:1.
+        let accent = system_accent().map(|a| a.light2()).unwrap_or(0xFF8A45);
         Self {
             dark: true,
-            // a neutral wash over Mica: keeps its depth but tames a strongly colored wallpaper
+            // a warm graphite wash over Mica: keeps its depth but tames a strongly colored wallpaper
             // (a red desktop made the whole window look red)
-            window_bg: hexa(0x202020, 0.40),
-            titlebar_bg: hexa(0x1C1C1C, 0.0),
-            sidebar_bg: hexa(0x000000, 0.0),
-            // darker than Fluent's LayerFill (#3A3A3A 30%), close to Explorer's content pane
-            // (~#1B1B1B over Mica): calmer, less desktop tint behind the files
-            content_bg: hexa(0x141414, 0.45),
+            window_bg: hexa(0x1F1E1C, 0.55),
+            titlebar_bg: hexa(0x1B1A18, 0.0),
+            // a step below the window ground: the sidebar is the heavier material
+            sidebar_bg: hexa(0x000000, 0.22),
+            // near-opaque warm black, close to Explorer's content pane (~#1B1B1B
+            // over Mica) but settled: at 0.45 the desktop picture moved behind
+            // the file names and fought them for attention
+            content_bg: hexa(0x171615, 0.90),
             address_bg: hexa(0x000000, 0.0),
             toolbar_bg: hexa(0x000000, 0.0),
-            card_bg: hex(0x2C2C2C),
-            bar_bg: hexa(0x2C2C2C, 0.0),
+            card_bg: hex(0x2A2927),
+            bar_bg: hexa(0x2A2927, 0.0),
             tile_bg: hexa(0xFFFFFF, 0.0512),
             tile_hover: hexa(0xFFFFFF, 0.0837),
-            border: hexa(0xFFFFFF, 0.08),
+            border: hexa(0xFFFFFF, 0.09),
             divider: hexa(0xFFFFFF, 0.07),
             text: hexa(0xFFFFFF, 0.94),
-            text_secondary: hexa(0xFFFFFF, 0.70),
+            text_secondary: hexa(0xFFFFFF, 0.72),
             text_tertiary: hexa(0xFFFFFF, 0.46),
             accent: hex(accent),
-            // Fluent: text on a light accent fill is dark
+            // text on a light accent fill is dark
             accent_text: hexa(0x000000, 0.90),
             hover: hexa(0xFFFFFF, 0.06),
             pressed: hexa(0xFFFFFF, 0.10),
-            selection: hexa(0xFFFFFF, 0.085),
+            selection: hexa(0xFFFFFF, 0.09),
             selection_border: hexa(accent, 0.55),
-            tab_active: hexa(0xFFFFFF, 0.06),
+            tab_active: hexa(0xFFFFFF, 0.10),
             danger: hex(0xFF99A4),
             liquid: false,
         }
@@ -299,16 +313,20 @@ impl Palette {
         #[cfg(target_os = "linux")]
         if !crate::settings::solid_backdrop() {
             use crate::settings::BackdropPref;
+            // Heavier than the old values on purpose: on Linux nothing is painted
+            // behind the window, so this tint is the material. At 0.84/0.45 the
+            // wallpaper pattern read through the whole window and the file list
+            // sat on a moving picture instead of a ground.
             let a = match crate::settings::backdrop_kind() {
-                BackdropPref::Mica => 0.84,
-                BackdropPref::MicaAlt => 0.74,
-                BackdropPref::Acrylic => 0.62,
-                BackdropPref::Glass => 0.45,
+                BackdropPref::Mica => 0.90,
+                BackdropPref::MicaAlt => 0.82,
+                BackdropPref::Acrylic => 0.74,
+                BackdropPref::Glass => 0.55,
                 BackdropPref::Solid => 1.0,
             };
             // the grey takes a little of the desktop's accent (the pywal / KDE / GNOME colour), as Windows' Mica takes a little of the
             // wallpaper: a new theme changes the window's colour too, not only its folders and buttons
-            let (grey, share) = if p.dark { (0x202020, 0.14) } else { (0xF3F3F3, 0.08) };
+            let (grey, share) = if p.dark { (0x1F1E1C, 0.10) } else { (0xF4F3F1, 0.06) };
             let base = system_accent().map_or(grey, |acc| mix_rgb(grey, acc.base(), share));
             p.window_bg = Hsla { a, ..hex(base) };
         }
@@ -376,7 +394,10 @@ fn apply_explorer_light(p: &mut Palette, window_active: bool, material: bool) {
     if material {
         let light = Palette::light();
         p.titlebar_bg = light.titlebar_bg;
-        p.sidebar_bg = light.sidebar_bg;
+        // The Explorer look keeps the material continuous across the window, so
+        // its sidebar stays clear even though the classic look now gives the
+        // sidebar a material of its own.
+        p.sidebar_bg = Hsla { a: 0.0, ..light.sidebar_bg };
         p.content_bg = light.content_bg;
         p.address_bg = light.address_bg;
         p.toolbar_bg = light.toolbar_bg;
@@ -545,9 +566,13 @@ pub fn pill_insets(above: bool, below: bool) -> (f32, f32) {
     (if above { 1. } else { 8. }, if below { 1. } else { 8. })
 }
 
-pub const RADIUS: Pixels = px(8.);
-pub const RADIUS_SM: Pixels = px(6.);
-pub const ROW_H: Pixels = px(30.);
+/// Outer radius for cards and panels; a control inside one takes
+/// [`RADIUS_SM`] (the outer radius minus the padding between them).
+pub const RADIUS: Pixels = px(10.);
+pub const RADIUS_SM: Pixels = px(8.);
+/// List and sidebar row height. 32, not 30: a row is also a tap and click
+/// target, and at 30 the icon and the two-line names crowded each other.
+pub const ROW_H: Pixels = px(32.);
 pub const TITLEBAR_H: Pixels = px(40.);
 
 /// The file manager window's tab row: [`TITLEBAR_H`], or 32 with "Compact window" (the tabs are 28 high and stand at its bottom).

@@ -1,6 +1,17 @@
 //! rustyfiles ve DirectLook'un ortak kodu; iki program da bu kütüphaneyi kullanır.
 
+// Linux (issue 2): rf-linux mirrors the rf_win API surface (real platform code
+// plus no-op stubs for the Windows-only parts), so the whole interface keeps
+// writing rf_win:: on both operating systems. `extern crate` (not `use`) so the
+// name lands in the extern prelude that every submodule's paths resolve through.
+#[cfg(target_os = "linux")]
+extern crate rf_linux as rf_win;
+
 mod actions;
+#[cfg(not(target_os = "linux"))]
+mod admin_helper;
+#[cfg(target_os = "linux")]
+#[path = "linux_shims/admin_helper.rs"]
 mod admin_helper;
 mod torrent_choice;
 mod state_api;
@@ -11,6 +22,10 @@ mod convert_ring;
 mod convert_table;
 mod convert_video;
 mod convert_video_helper;
+#[cfg(not(target_os = "linux"))]
+mod cursor_blur;
+#[cfg(target_os = "linux")]
+#[path = "linux_shims/cursor_blur.rs"]
 mod cursor_blur;
 mod convert_documents;
 mod aliases;
@@ -40,12 +55,20 @@ mod ctx_menu;
 mod nav_anim;
 mod disk_dupes;
 mod disk_usage;
+#[cfg(not(target_os = "linux"))]
+pub mod dock;
+#[cfg(target_os = "linux")]
+#[path = "linux_shims/dock.rs"]
 pub mod dock;
 mod desktop_page;
 mod dock_page;
 mod fluent_menu;
 mod flyout;
 mod glass;
+#[cfg(not(target_os = "linux"))]
+mod glass_watch;
+#[cfg(target_os = "linux")]
+#[path = "linux_shims/glass_watch.rs"]
 mod glass_watch;
 mod liquid;
 mod layout_panel;
@@ -69,7 +92,15 @@ mod layouts;
 pub mod look;
 mod image_cache;
 pub mod video_thumb;
+#[cfg(not(target_os = "linux"))]
 mod video_thumb_helper;
+#[cfg(target_os = "linux")]
+#[path = "linux_shims/video_thumb_helper.rs"]
+mod video_thumb_helper;
+#[cfg(not(target_os = "linux"))]
+mod installer;
+#[cfg(target_os = "linux")]
+#[path = "linux_shims/installer.rs"]
 mod installer;
 mod open_rules_page;
 mod ops;
@@ -83,7 +114,15 @@ mod settings;
 mod settings_merge;
 mod sidebar_groups;
 mod shellless;
+#[cfg(not(target_os = "linux"))]
 pub mod shell;
+#[cfg(target_os = "linux")]
+#[path = "linux_shims/shell.rs"]
+pub mod shell;
+#[cfg(not(target_os = "linux"))]
+mod snip;
+#[cfg(target_os = "linux")]
+#[path = "linux_shims/snip.rs"]
 mod snip;
 mod sftp_ask;
 mod shell_view;
@@ -97,11 +136,19 @@ mod suggest;
 mod notices;
 mod settings_view;
 mod share;
+#[cfg(not(target_os = "linux"))]
+mod taskbar_preview;
+#[cfg(target_os = "linux")]
+#[path = "linux_shims/taskbar_preview.rs"]
 mod taskbar_preview;
 mod update_splash;
 mod shelf_view;
 mod status_center;
 mod stopped_drives;
+#[cfg(not(target_os = "linux"))]
+mod usb_hotkey;
+#[cfg(target_os = "linux")]
+#[path = "linux_shims/usb_hotkey.rs"]
 mod usb_hotkey;
 mod transfer_view;
 mod tags;
@@ -115,6 +162,10 @@ mod quick_jump;
 mod quick_search;
 mod quicklook;
 mod run_mode;
+#[cfg(not(target_os = "linux"))]
+mod seer;
+#[cfg(target_os = "linux")]
+#[path = "linux_shims/seer.rs"]
 mod seer;
 mod run_names;
 mod settings_rows;
@@ -393,9 +444,15 @@ struct FileLock(#[allow(dead_code)] Option<std::fs::File>);
 
 impl FileLock {
     fn take(path: &std::path::Path) -> FileLock {
+        // (no sharing on Windows; on Linux holding the file open is the lock's signal)
+        #[cfg(windows)]
         use std::os::windows::fs::OpenOptionsExt as _;
         for _ in 0..60 {
-            if let Ok(f) = std::fs::OpenOptions::new().create(true).truncate(false).write(true).share_mode(0).open(path) {
+            let mut opts = std::fs::OpenOptions::new();
+            opts.create(true).truncate(false).write(true);
+            #[cfg(windows)]
+            opts.share_mode(0);
+            if let Ok(f) = opts.open(path) {
                 return FileLock(Some(f));
             }
             std::thread::sleep(std::time::Duration::from_millis(50));
@@ -409,15 +466,25 @@ impl FileLock {
 /// picker fail (Snipping Tool crashed on Save as). Read and execute for ALL APPLICATION PACKAGES
 /// and ALL RESTRICTED APPLICATION PACKAGES, inherited by the files copied in after.
 fn grant_app_packages(dir: &std::path::Path) {
+    // (Windows only: packaged apps' ACLs; other platforms have no app packages to grant)
+    #[cfg(not(windows))]
+    {
+        let _ = dir;
+        return;
+    }
+    #[cfg(windows)]
     use std::os::windows::process::CommandExt;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    let _ = std::process::Command::new("icacls")
-        .arg(dir)
-        .args(["/grant", "*S-1-15-2-1:(OI)(CI)(RX)", "*S-1-15-2-2:(OI)(CI)(RX)"])
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .creation_flags(CREATE_NO_WINDOW)
-        .status();
+    #[cfg(windows)]
+    {
+        let _ = std::process::Command::new("icacls")
+            .arg(dir)
+            .args(["/grant", "*S-1-15-2-1:(OI)(CI)(RX)", "*S-1-15-2-2:(OI)(CI)(RX)"])
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .creation_flags(CREATE_NO_WINDOW)
+            .status();
+    }
 }
 
 #[cfg(test)]
@@ -678,12 +745,26 @@ fn wait_for_the_old_one() {
     let Some(pid) = std::env::var(AFTER_EXIT_ENV).ok().and_then(|p| p.trim().parse::<u32>().ok()) else { return };
     // (not inherited by what this process starts)
     unsafe { std::env::remove_var(AFTER_EXIT_ENV) };
-    use windows::Win32::System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject};
-    // SAFETY: a handle to wait on, closed right after
-    unsafe {
-        if let Ok(h) = OpenProcess(PROCESS_SYNCHRONIZE, false, pid) {
-            let _ = WaitForSingleObject(h, 10_000);
-            let _ = windows::Win32::Foundation::CloseHandle(h);
+    // (Windows: wait on the process handle. Linux: /proc/<pid> exists while it runs)
+    #[cfg(windows)]
+    {
+        use windows::Win32::System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject};
+        // SAFETY: a handle to wait on, closed right after
+        unsafe {
+            if let Ok(h) = OpenProcess(PROCESS_SYNCHRONIZE, false, pid) {
+                let _ = WaitForSingleObject(h, 10_000);
+                let _ = windows::Win32::Foundation::CloseHandle(h);
+            }
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        let proc_dir = std::path::PathBuf::from(format!("/proc/{pid}"));
+        for _ in 0..100 {
+            if !proc_dir.exists() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
         }
     }
 }
